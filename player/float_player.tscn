@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://player/float_player.gd" id="1_player"]
+
+[sub_resource type="CapsuleShape3D" id="Shape_player"]
+radius = 0.35
+height = 1.55
+
+[sub_resource type="StandardMaterial3D" id="Material_player"]
+albedo_color = Color(0.94, 0.57, 0.25, 1)
+
+[sub_resource type="CapsuleMesh" id="Mesh_player"]
+material = SubResource("Material_player")
+radius = 0.35
+height = 1.55
+
+[node name="FloatPlayer" type="CharacterBody3D"]
+motion_mode = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_player")
+
+[node name="Capsule" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_player")

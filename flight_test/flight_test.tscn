@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://flight_test/flight_test.gd" id="1_test"]
 [ext_resource type="PackedScene" path="res://skyship/skyship.tscn" id="2_ship"]
 
+[ext_resource type="PackedScene" path="res://player/float_player.tscn" id="3_player"]
+
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.15, 0.35, 0.54, 1)
 sky_horizon_color = Color(0.59, 0.76, 0.82, 1)
@@ -338,6 +340,9 @@ mesh = SubResource("Mesh_FarIsland4")
 [node name="Skyship" parent="." instance=ExtResource("2_ship")]
 position = Vector3(0, 1.28, 2)
 
+[node name="FloatPlayer" parent="." instance=ExtResource("3_player")]
+position = Vector3(0, 1.1, 9)
+
 [node name="ChaseCamera" type="Camera3D" parent="."]
 current = true
 fov = 65.0
@@ -363,4 +368,22 @@ theme_override_colors/font_shadow_color = Color(0.04, 0.08, 0.13, 1)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 18
-text = "W/S  Thrust     A/D  Turn     Space  Climb     C  Descend     R  Reset"
+text = "WASD  Float     Space/C  Up/Down     Mouse  Look     E  Steer     R  Reset"
+
+[node name="Reticle" type="Label" parent="HUD"]
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -12.0
+offset_top = -16.0
+offset_right = 12.0
+offset_bottom = 16.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0.04, 0.08, 0.13, 1)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 22
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1

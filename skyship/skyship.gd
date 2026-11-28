@@ -15,6 +15,7 @@ const VERTICAL_RESPONSE := 4.0
 var hover_altitude: float
 var moving_vertically := false
 var grounded := false
+var is_piloted := false
 
 @onready var landing_probe: RayCast3D = $LandingProbe
 
@@ -24,9 +25,9 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	var elevation := Input.get_axis("descend", "climb")
-	var throttle := Input.get_axis("reverse", "forward")
-	var steering := Input.get_axis("turn_right", "turn_left")
+	var elevation := Input.get_axis("descend", "climb") if is_piloted else 0.0
+	var throttle := Input.get_axis("reverse", "forward") if is_piloted else 0.0
+	var steering := Input.get_axis("turn_right", "turn_left") if is_piloted else 0.0
 	var altitude := global_position.y
 
 	# Hold the altitude where the pilot releases the vertical control.

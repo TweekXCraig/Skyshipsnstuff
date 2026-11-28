@@ -62,6 +62,11 @@ reset_flight={
 ]
 }
 
+interact={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"physical_keycode":69)]
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
