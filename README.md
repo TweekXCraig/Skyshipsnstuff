@@ -17,7 +17,11 @@ the draggable points stand out when you orbit the frame.
 
 **Ctrl+Z** undoes one drag or topology change. **Enter** keeps the draft at this
 yard for the current run. **Esc** discards edits made since opening it. Reopen
-with E. The frame is a collision-free hologram throughout this playtest.
+with E. While editing, press **E** to create the physical frame. The preview
+closes, character controls return and the yard stops accepting interactions.
+The bare frame doubles the draft's dimensions while keeping its proportions.
+Its origin is 4 m above the pedestal top. Green preview faces are within 5 degrees
+of horizontal and become solid decks. The frame and decks both have collision.
 
 ### Editor implementation and checks
 
@@ -34,7 +38,11 @@ To check the editor, select a port vertex, drag its red arrow, and undo once. Ex
 four tiers, then try a seventh bay. A rejected edit should preserve the shape.
 Keep the draft with Enter, reopen it, remove a tier, and cancel. Reopen again to
 confirm the kept tier is still present. The upper-right FPS counter should remain
-visible when entering and leaving the editor.
+visible when entering and leaving the editor. Edit a vertex and press E to
+create the frame. Check that the edited shape appears above the yard and that
+the green faces become decks while steep bays stay open. Float down onto a
+deck to check its collision, then
+aim back at the cylinder and press E again to verify that the yard is locked.
 
 ## Earlier flight prototype reference
 

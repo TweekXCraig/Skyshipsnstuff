@@ -10,8 +10,11 @@ const LENGTH := 10.0
 const GAP := 0.35
 const STEP := 1.25
 const EDGE_THICKNESS := 0.025
+const MATERIALIZED_SCALE := 2.0
+const MATERIALIZED_BEAM_THICKNESS := 0.12
 const POINT_THICKNESS := 0.075
 const ADD_THICKNESS := 0.09
+const HORIZONTAL_FACE_TOLERANCE := 5.0
 const GRID_COLOR := Color(0.15, 0.95, 1.0)
 const POINT_COLOR := Color(0.85, 1.0, 1.0)
 const ADD_COLOR := Color(1.0, 0.63, 0.2)
@@ -36,6 +39,7 @@ var distance := 15.0
 var message := ""
 var camera: Camera3D
 var ink := StandardMaterial3D.new()
+var face_tint := StandardMaterial3D.new()
 
 
 func _ready() -> void:
@@ -46,6 +50,10 @@ func _ready() -> void:
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.vertex_color_use_as_albedo = true
 	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+	face_tint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	face_tint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	face_tint.cull_mode = BaseMaterial3D.CULL_DISABLED
+	face_tint.albedo_color = Color(0.15, 1.0, 0.34, 0.22)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
 
@@ -130,17 +138,7 @@ func _redraw() -> void:
 						_line(lines, edge, edge + Vector3.RIGHT * 2.0 * WIDTH, ADD_COLOR)
 					if z == 0:
 						_line(lines, edge, edge + Vector3.BACK * 2.0 * LENGTH, ADD_COLOR)
-	for i in range(stations.size()):
-		for j in range(stations[i].size()):
-			_line(lines, _point(i,j,-1), _point(i,j,1), GRID_COLOR)
-			for side in [-1, 1]:
-				var pos := _point(i, j, side)
-				if i > 0:
-					_line(lines, pos, _point(i-1,j,side), GRID_COLOR)
-				if j > 0:
-					_line(lines, pos, _point(i,j-1,side), GRID_COLOR)
-				var active: bool = not selected.is_empty() and selected.i == i and selected.j == j and selected.side == side
-				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, SELECTED_COLOR if active else POINT_COLOR)
+	_draw_frame(lines, EDGE_THICKNESS, true)
 	for i in [0, stations.size()-1]:
 		var direction := -1 if i == 0 else 1
 		var end := _point(i, 0, 1)
@@ -152,7 +150,87 @@ func _redraw() -> void:
 	if not selected.is_empty():
 		_draw_gizmo(lines)
 	lines.surface_end()
+	_draw_deck_surface(lines, face_tint)
 	mesh = lines
+
+
+# Preview and construction share the same deck triangles and angle cutoff.
+func _draw_deck_surface(target: ImmediateMesh, material: Material, frame_scale := 1.0) -> void:
+	var vertices := PackedVector3Array()
+	for station in range(stations.size() - 1):
+		for level in range(stations[station].size()):
+			_append_horizontal_face(vertices, _point(station, level, -1),
+				_point(station, level, 1), _point(station + 1, level, 1),
+				_point(station + 1, level, -1))
+
+	if vertices.is_empty():
+		return
+	target.surface_begin(Mesh.PRIMITIVE_TRIANGLES, material)
+	for index in range(0, vertices.size(), 3):
+		var a := vertices[index]
+		var b := vertices[index + 1]
+		var c := vertices[index + 2]
+		target.surface_set_normal((c - a).cross(b - a).normalized())
+		target.surface_add_vertex(a * frame_scale)
+		target.surface_add_vertex(b * frame_scale)
+		target.surface_add_vertex(c * frame_scale)
+	target.surface_end()
+
+
+func _append_horizontal_face(vertices: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
+	# A horizontal plane has a vertical normal. Check both triangles on a warped face.
+	var tolerance := cos(deg_to_rad(HORIZONTAL_FACE_TOLERANCE))
+	var first := (b - a).cross(c - a).normalized()
+	var second := (c - a).cross(d - a).normalized()
+	if first.is_zero_approx() or second.is_zero_approx():
+		return
+	if absf(first.y) >= tolerance and absf(second.y) >= tolerance:
+		vertices.append_array([a, b, c, a, c, d])
+
+
+func _draw_frame(lines: ImmediateMesh, thickness: float, show_handles: bool, frame_scale := 1.0) -> void:
+	for i in range(stations.size()):
+		for j in range(stations[i].size()):
+			_line(lines, _point(i,j,-1) * frame_scale, _point(i,j,1) * frame_scale, GRID_COLOR, thickness)
+			for side in [-1, 1]:
+				var pos := _point(i, j, side) * frame_scale
+				if i > 0:
+					_line(lines, pos, _point(i-1,j,side) * frame_scale, GRID_COLOR, thickness)
+				if j > 0:
+					_line(lines, pos, _point(i,j-1,side) * frame_scale, GRID_COLOR, thickness)
+				if not show_handles:
+					continue
+				var active: bool = not selected.is_empty() and selected.i == i and selected.j == j and selected.side == side
+				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, SELECTED_COLOR if active else POINT_COLOR)
+
+
+func build_physical_frame() -> StaticBody3D:
+	var surface := StandardMaterial3D.new()
+	surface.albedo_color = Color(0.55, 0.36, 0.2)
+	surface.roughness = 0.8
+	surface.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var beams := ImmediateMesh.new()
+	beams.surface_begin(Mesh.PRIMITIVE_TRIANGLES, surface)
+	_draw_frame(beams, MATERIALIZED_BEAM_THICKNESS, false, MATERIALIZED_SCALE)
+	beams.surface_end()
+
+	var decking := StandardMaterial3D.new()
+	decking.albedo_color = Color(0.66, 0.48, 0.29)
+	decking.roughness = 0.85
+	decking.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_draw_deck_surface(beams, decking, MATERIALIZED_SCALE)
+
+	var frame := StaticBody3D.new()
+	frame.name = "MaterializedFrame"
+	var visual := MeshInstance3D.new()
+	visual.mesh = beams
+	frame.add_child(visual)
+	var collider := CollisionShape3D.new()
+	var shape := beams.create_trimesh_shape()
+	shape.backface_collision = true
+	collider.shape = shape
+	frame.add_child(collider)
+	return frame
 
 
 func resize_frame(tier: bool, front: bool, add: bool) -> void:

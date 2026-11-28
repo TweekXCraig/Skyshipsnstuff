@@ -29,3 +29,6 @@ position = Vector3(0, 1.68, 0)
 
 [node name="FrameEditor" type="MeshInstance3D" parent="ShipSpawn"]
 script = ExtResource("FrameScript")
+
+[node name="MaterializationPoint" type="Marker3D" parent="."]
+position = Vector3(0, 4.9, 0)
