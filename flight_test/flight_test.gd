@@ -7,7 +7,7 @@ var materialized_frame: StaticBody3D
 @onready var shipyard: StaticBody3D = $Shipyard
 @onready var editor = $Shipyard/ShipSpawn/FrameEditor
 @onready var player = $FloatPlayer
-@onready var camera: Camera3D = $ChaseCamera
+@onready var editor_camera: Camera3D = $EditorCamera
 @onready var readout: Label = $HUD/Readout
 @onready var controls: Label = $HUD/Controls
 @onready var reticle: Label = $HUD/Reticle
@@ -19,7 +19,7 @@ func _ready() -> void:
 
 func _return_to_player() -> void:
 	player.set_physics_process(true)
-	camera.global_transform = player.camera_pose()
+	player.camera.make_current()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	reticle.show()
 	controls.offset_top = -46.0
@@ -31,8 +31,8 @@ func _return_to_player() -> void:
 func _physics_process(_delta: float) -> void:
 	if editor.visible or materialized_frame != null:
 		return
-	var origin := camera.global_position
-	var end := origin - camera.global_basis.z * (INTERACTION_DISTANCE + 5.0)
+	var origin: Vector3 = player.camera.global_position
+	var end: Vector3 = origin - player.camera.global_basis.z * (INTERACTION_DISTANCE + 5.0)
 	var query := PhysicsRayQueryParameters3D.create(origin, end)
 	query.exclude = [player.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -41,7 +41,8 @@ func _physics_process(_delta: float) -> void:
 	if interaction_requested and in_reach:
 		player.velocity = Vector3.ZERO
 		player.set_physics_process(false)
-		editor.open(camera)
+		editor.open(editor_camera)
+		editor_camera.make_current()
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		reticle.hide()
 		controls.offset_top = -72.0
@@ -53,8 +54,6 @@ func _process(_delta: float) -> void:
 	$HUD/FPS.text = "%d FPS" % Engine.get_frames_per_second()
 	if editor.visible:
 		readout.text = editor.status()
-	else:
-		camera.global_transform = player.camera_pose()
 
 
 func _unhandled_input(event: InputEvent) -> void:

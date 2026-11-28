@@ -23,6 +23,18 @@ The bare frame doubles the draft's dimensions while keeping its proportions.
 Its origin is 4 m above the pedestal top. Green preview faces are within 5 degrees
 of horizontal and become solid decks. The frame and decks both have collision.
 
+### Character camera
+
+The third-person camera rides on a 4.5 m spring arm in
+`player/float_player.tscn`. The arm pulls in around solid beams and decks
+and extends again when clear. The capsule hides at close range to keep the
+view clear. The editor uses its own orbit camera and hands control back to
+the character camera when you close the draft or create the frame.
+
+To check the camera, float into the finished frame and turn with a beam or
+deck behind you. The view should pull in before hitting the obstruction
+and move back out once clear.
+
 ### Editor implementation and checks
 
 The cylinder and preview origin live in `shipyard/shipyard.tscn`.

@@ -14,6 +14,9 @@ material = SubResource("Material_player")
 radius = 0.35
 height = 1.55
 
+[sub_resource type="SphereShape3D" id="Shape_camera"]
+radius = 0.22
+
 [node name="FloatPlayer" type="CharacterBody3D"]
 motion_mode = 1
 script = ExtResource("1_player")
@@ -23,3 +26,14 @@ shape = SubResource("Shape_player")
 
 [node name="Capsule" type="MeshInstance3D" parent="."]
 mesh = SubResource("Mesh_player")
+
+[node name="CameraArm" type="SpringArm3D" parent="."]
+position = Vector3(0, 0.45, 0)
+shape = SubResource("Shape_camera")
+spring_length = 4.5
+margin = 0.08
+
+[node name="CharacterCamera" type="Camera3D" parent="CameraArm"]
+position = Vector3(0, 0, 4.5)
+fov = 65.0
+near = 0.05

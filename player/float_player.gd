@@ -2,19 +2,27 @@ extends CharacterBody3D
 
 const MOVE_SPEED := 8.0
 const MOUSE_SENSITIVITY := 0.003
-const CAMERA_OFFSET := Vector3(0.75, 0.8, 4.5)
 
 var look_pitch := 0.0
+
+@onready var camera_arm: SpringArm3D = $CameraArm
+@onready var camera: Camera3D = $CameraArm/CharacterCamera
+
+
+func _ready() -> void:
+	# Sweep against the world without retracting into our own capsule.
+	camera_arm.add_excluded_object(get_rid())
+
+
+func _process(_delta: float) -> void:
+	# Avoid filling the view with the capsule when the arm has to collapse.
+	$Capsule.visible = not camera.current or camera_arm.get_hit_length() >= 0.9
 
 
 func look_with_mouse(relative: Vector2) -> void:
 	rotate_y(-relative.x * MOUSE_SENSITIVITY)
 	look_pitch = clampf(look_pitch - relative.y * MOUSE_SENSITIVITY, -1.25, 1.25)
-
-
-func camera_pose() -> Transform3D:
-	var view_basis := global_basis.rotated(global_basis.x, look_pitch)
-	return Transform3D(view_basis, global_position + view_basis * CAMERA_OFFSET)
+	camera_arm.rotation.x = look_pitch
 
 
 func _physics_process(_delta: float) -> void:

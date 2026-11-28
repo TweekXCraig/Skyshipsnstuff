@@ -343,8 +343,7 @@ position = Vector3(0, 1.4, 2)
 [node name="FloatPlayer" parent="." instance=ExtResource("3_player")]
 position = Vector3(0, 1.1, 9)
 
-[node name="ChaseCamera" type="Camera3D" parent="."]
-current = true
+[node name="EditorCamera" type="Camera3D" parent="."]
 fov = 65.0
 
 [node name="HUD" type="CanvasLayer" parent="."]
