@@ -7,28 +7,49 @@ extends RigidBody3D
 ## Horizontal velocity damping. Higher values slow the ship more quickly.
 @export_range(0.0, 5.0, 0.05, "or_greater", "suffix:/s") var damping: float = 0.8
 
+
+@export_group("Attitude")
+## Maximum commanded nose-up or nose-down angle.
+@export_range(0.0, 45.0, 0.5, "suffix:deg") var max_pitch_degrees: float = 20.0
+## Maximum commanded bank angle.
+@export_range(0.0, 45.0, 0.5, "suffix:deg") var max_roll_degrees: float = 25.0
+## Change in normalized tilt input per pixel of mouse movement.
+@export_range(0.001, 0.05, 0.001) var mouse_tilt_sensitivity: float = 0.012
+## How quickly mouse tilt input returns to neutral.
+@export_range(0.5, 12.0, 0.1, "suffix:/s") var mouse_centering_speed: float = 3.0
+## Target turning rate at full yaw input.
+@export_range(0.0, 4.0, 0.05, "suffix:rad/s") var yaw_speed: float = 0.95
+## How strongly pitch and roll return to their target angles.
+@export_range(1.0, 150.0, 1.0) var leveling_strength: float = 52.0
+## How strongly the ship resists pitch and roll velocity.
+@export_range(1.0, 100.0, 1.0) var leveling_damping: float = 25.0
+## How quickly yaw approaches its target rate or stops when released.
+@export_range(1.0, 100.0, 1.0) var yaw_response: float = 32.0
+
 const CLIMB_SPEED := 5.5
 const DESCENT_SPEED := 3.5
-const YAW_SPEED := 0.95
 const VERTICAL_RESPONSE := 4.0
 
 var hover_altitude: float
 var moving_vertically := false
 var grounded := false
 var is_piloted := false
+var mouse_tilt := Vector2.ZERO
 
 @onready var landing_probe: RayCast3D = $LandingProbe
+@onready var hull: CollisionShape3D = $HullCollision
 
 
 func _ready() -> void:
 	hover_altitude = global_position.y
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var elevation := Input.get_axis("descend", "climb") if is_piloted else 0.0
 	var throttle := Input.get_axis("reverse", "forward") if is_piloted else 0.0
 	var steering := Input.get_axis("turn_right", "turn_left") if is_piloted else 0.0
 	var altitude := global_position.y
+	var heading := level_basis()
 
 	# Hold the altitude where the pilot releases the vertical control.
 	if elevation != 0.0 or moving_vertically:
@@ -36,24 +57,71 @@ func _physics_process(_delta: float) -> void:
 	moving_vertically = elevation != 0.0
 
 	# Cut the engines when the skids reach a pad. A climb command lifts off.
-	grounded = landing_probe.is_colliding() and elevation <= 0.0
+	grounded = elevation <= 0.0 and _deck_below_hull()
+	if grounded or not is_piloted:
+		mouse_tilt = Vector2.ZERO
+	_stabilize(heading, 0.0 if grounded else steering)
+	mouse_tilt *= exp(-mouse_centering_speed * delta)
 	if grounded:
 		hover_altitude = altitude
 		return
+
+	var drive_force := -global_basis.z * throttle * thrust
+	if throttle < 0.0:
+		drive_force *= 0.5
 
 	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	var vertical_speed := clampf((hover_altitude - altitude) * 1.8, -DESCENT_SPEED, CLIMB_SPEED)
 	if moving_vertically:
 		vertical_speed = elevation * (CLIMB_SPEED if elevation > 0.0 else DESCENT_SPEED)
+
 	var correction := mass * VERTICAL_RESPONSE * (vertical_speed - linear_velocity.y)
+	if not moving_vertically and absf(drive_force.y) > absf(throttle * thrust) * 0.02:
+		# Let angled thrust change altitude and resume hover at the new height.
+		hover_altitude = altitude
+		correction = -linear_velocity.y * damping * mass
+
 	var lift_force := maxf(0.0, mass * gravity + clampf(correction, -lift, lift))
 	apply_central_force(Vector3.UP * lift_force)
 
 	var horizontal_velocity := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
-	var drive_force := -global_basis.z * throttle * thrust
-	if throttle < 0.0:
-		drive_force *= 0.5
 	apply_central_force(drive_force - horizontal_velocity * damping * mass)
 
-	var yaw_error := steering * YAW_SPEED - angular_velocity.y
-	apply_torque(Vector3.UP * mass * 32.0 * yaw_error)
+
+func level_basis() -> Basis:
+	var forward := -global_basis.z
+	forward.y = 0.0
+	if forward.length_squared() < 0.0001:
+		forward = Vector3.UP.cross(global_basis.x)
+	return Basis.looking_at(forward, Vector3.UP)
+
+
+func steer_with_mouse(relative: Vector2) -> void:
+	mouse_tilt += Vector2(relative.x, -relative.y) * mouse_tilt_sensitivity
+	mouse_tilt = mouse_tilt.clamp(-Vector2.ONE, Vector2.ONE)
+
+
+func _stabilize(heading: Basis, steering: float) -> void:
+	var target := heading.rotated(heading.x, deg_to_rad(max_pitch_degrees) * mouse_tilt.y)
+	target = target.rotated(-target.z, deg_to_rad(max_roll_degrees) * mouse_tilt.x)
+	var current := global_basis.orthonormalized().get_rotation_quaternion()
+	var error := target.get_rotation_quaternion() * current.inverse()
+	# Choose the shortest rotation and use its vector part for a smooth correction.
+	var tilt_error := Vector3(error.x, 0.0, error.z) * (-2.0 if error.w < 0.0 else 2.0)
+	var tilt_velocity := Vector3(angular_velocity.x, 0.0, angular_velocity.z)
+	var yaw_error := steering * yaw_speed - angular_velocity.y
+	var torque := tilt_error * leveling_strength - tilt_velocity * leveling_damping
+	torque.y = yaw_error * yaw_response
+	apply_torque(torque * mass)
+
+
+func _deck_below_hull() -> bool:
+	# Reach past the lowest corner of the tilted collision box.
+	var half_size: Vector3 = hull.shape.size * 0.5
+	var extent := absf(global_basis.x.y) * half_size.x
+	extent += absf(global_basis.y.y) * half_size.y
+	extent += absf(global_basis.z.y) * half_size.z
+	var depth := extent + global_position.y - hull.global_position.y
+	landing_probe.target_position = global_basis.inverse() * Vector3.DOWN * (depth + 0.09)
+	landing_probe.force_raycast_update()
+	return landing_probe.is_colliding()

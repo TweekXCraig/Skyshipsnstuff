@@ -37,8 +37,9 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	if ship.is_piloted:
-		var camera_position: Vector3 = ship.global_transform * CHASE_OFFSET
-		var focus: Vector3 = ship.global_transform * LOOK_OFFSET
+		var heading_frame := Transform3D(ship.level_basis(), ship.global_position)
+		var camera_position := heading_frame * CHASE_OFFSET
+		var focus: Vector3 = heading_frame * LOOK_OFFSET
 		var target := Transform3D(Basis.IDENTITY, camera_position).looking_at(focus)
 		var blend := 1.0 - exp(-CAMERA_RESPONSE * delta)
 		chase_camera.global_transform = chase_camera.global_transform.interpolate_with(target, blend)
@@ -71,7 +72,7 @@ func _take_helm() -> void:
 	player.rotation = Vector3.ZERO
 	ship.is_piloted = true
 	reticle.hide()
-	controls.text = "W/S  Thrust     A/D  Turn     Space/C  Climb/Descend     E  Leave helm     R  Reset"
+	controls.text = "W/S  Thrust     A/D  Yaw     Mouse  Pitch/Roll     Space/C  Climb/Descend     E  Leave helm     R  Reset"
 
 
 func _leave_helm() -> void:
@@ -93,7 +94,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if not ship.is_piloted:
+		if ship.is_piloted:
+			ship.steer_with_mouse(event.screen_relative)
+		else:
 			player.look_with_mouse(event.relative)
 	elif event.is_action_pressed("interact"):
 		interaction_requested = true
