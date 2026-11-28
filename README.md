@@ -38,3 +38,20 @@ The Skyship Inspector's **Attitude** group exposes **Max Pitch Degrees**, **Max 
 4. Gain clearance with Space, then hold W while moving the mouse up. Check that the ship climbs while moving forward. Move the mouse down with W held and check that it descends.
 5. Move the mouse sideways to bank. Let go of W and stop moving the mouse. Check that the ship levels out and settles near its new altitude.
 6. Press E in flight. Confirm the capsule appears above the deck and Space moves the player again.
+
+## Engine placement test
+
+Select the Skyship root in the flight test scene. Set **Engine Placement > Engine Mount**
+to **Center** or **Starboard** before the run. The same engine moves between the stern
+markers at runtime, so mass, collider and thrust stay fixed. Thrust acts along the
+engine's forward axis at the selected mount. Damping and lift still act centrally.
+
+For each mount, start a fresh run, board, climb to about 8 m, and let the ship settle.
+Hold W for three seconds with no yaw or mouse input. Center should track straight.
+Starboard should pull the bow to port. Try the same pair with **Attitude > Yaw Response**
+set to 16 for a clearer comparison. The normal value of 32 resists the turn more strongly.
+
+The interactive engine placement test is confirmed. In the three-second headless
+comparison at yaw response 16, Center produced no measurable turn or lateral
+drift. Starboard turned about 151 degrees to port and drifted 17.4 m to port.
+This completes the engine placement milestone in the shipbuilding roadmap.

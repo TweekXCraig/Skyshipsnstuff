@@ -1,11 +1,22 @@
 extends RigidBody3D
 
+enum EngineMount { CENTER, STARBOARD }
+
 ## Vertical control authority in newtons, in addition to the force needed to hover.
 @export_range(1.0, 500.0, 1.0, "or_greater", "suffix:N") var lift: float = 240.0
 ## Forward engine force in newtons. Reverse uses half this force.
 @export_range(1.0, 500.0, 1.0, "or_greater", "suffix:N") var thrust: float = 160.0
 ## Horizontal velocity damping. Higher values slow the ship more quickly.
 @export_range(0.0, 5.0, 0.05, "or_greater", "suffix:/s") var damping: float = 0.8
+
+
+@export_group("Engine Placement")
+## Select which stern mount supplies thrust. Both mounts use the same engine.
+@export var engine_mount: EngineMount = EngineMount.CENTER:
+	set(value):
+		engine_mount = value
+		if is_node_ready():
+			_update_engine_mount()
 
 
 @export_group("Attitude")
@@ -38,10 +49,19 @@ var mouse_tilt := Vector2.ZERO
 
 @onready var landing_probe: RayCast3D = $LandingProbe
 @onready var hull: CollisionShape3D = $HullCollision
+@onready var center_mount: Marker3D = $CenterEngineMount
+@onready var starboard_mount: Marker3D = $StarboardEngineMount
+@onready var engine: Node3D = $Engine
 
 
 func _ready() -> void:
 	hover_altitude = global_position.y
+	_update_engine_mount()
+
+
+func _update_engine_mount() -> void:
+	var mount := starboard_mount if engine_mount == EngineMount.STARBOARD else center_mount
+	engine.transform = mount.transform
 
 
 func _physics_process(delta: float) -> void:
@@ -66,7 +86,7 @@ func _physics_process(delta: float) -> void:
 		hover_altitude = altitude
 		return
 
-	var drive_force := -global_basis.z * throttle * thrust
+	var drive_force := -engine.global_basis.z.normalized() * throttle * thrust
 	if throttle < 0.0:
 		drive_force *= 0.5
 
@@ -85,7 +105,8 @@ func _physics_process(delta: float) -> void:
 	apply_central_force(Vector3.UP * lift_force)
 
 	var horizontal_velocity := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
-	apply_central_force(drive_force - horizontal_velocity * damping * mass)
+	apply_force(drive_force, engine.global_position - global_position)
+	apply_central_force(-horizontal_velocity * damping * mass)
 
 
 func level_basis() -> Basis:
