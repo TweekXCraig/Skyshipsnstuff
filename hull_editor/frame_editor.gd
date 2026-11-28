@@ -15,13 +15,17 @@ const ADD_THICKNESS := 0.09
 const GRID_COLOR := Color(0.15, 0.95, 1.0)
 const POINT_COLOR := Color(0.85, 1.0, 1.0)
 const ADD_COLOR := Color(1.0, 0.63, 0.2)
+const SELECTED_COLOR := Color(1.0, 0.91, 0.42)
+const GIZMO_LENGTH := 1.25
+const GIZMO_AXES := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+const GIZMO_COLORS := [Color(1.0, 0.28, 0.36), Color(0.55, 0.95, 0.25), Color(0.34, 0.65, 1.0)]
 
 var stations: Array = []
 var history: Array = []
 var snapshot: Array = []
 var handles: Array[Dictionary] = []
 var axis := Vector3.RIGHT
-var axis_name := "X"
+var selected: Dictionary = {}
 var grabbed: Dictionary = {}
 var drag_start := Vector2.ZERO
 var initial := Vector3.ZERO
@@ -60,6 +64,7 @@ func close(keep: bool) -> void:
 	if not keep:
 		stations = snapshot.duplicate(true)
 	grabbed.clear()
+	selected.clear()
 	hide()
 
 
@@ -71,8 +76,8 @@ func _update_camera() -> void:
 
 
 func status() -> String:
-	return "%d/%d bays    %d/%d tiers    Drag axis: %s    %s" % [
-		stations.size() - 1, MAX_BAYS, stations[0].size() - 1, MAX_TIERS, axis_name, message]
+	return "%d/%d bays    %d/%d tiers    %s" % [
+		stations.size() - 1, MAX_BAYS, stations[0].size() - 1, MAX_TIERS, message]
 
 
 # Draw solid beams so thickness is visible from any orbit angle.
@@ -134,7 +139,8 @@ func _redraw() -> void:
 					_line(lines, pos, _point(i-1,j,side), GRID_COLOR)
 				if j > 0:
 					_line(lines, pos, _point(i,j-1,side), GRID_COLOR)
-				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, POINT_COLOR)
+				var active: bool = not selected.is_empty() and selected.i == i and selected.j == j and selected.side == side
+				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, SELECTED_COLOR if active else POINT_COLOR)
 	for i in [0, stations.size()-1]:
 		var direction := -1 if i == 0 else 1
 		var end := _point(i, 0, 1)
@@ -143,6 +149,8 @@ func _redraw() -> void:
 	var top := _point(stations.size()/2, stations[0].size()-1, 1)
 	top.x = 0
 	_handle(lines, top + Vector3.UP * 0.5, {"kind":"tier"}, ADD_COLOR)
+	if not selected.is_empty():
+		_draw_gizmo(lines)
 	lines.surface_end()
 	mesh = lines
 
@@ -212,6 +220,46 @@ func _pick(mouse: Vector2) -> Dictionary:
 	return result
 
 
+func _draw_gizmo(mesh_builder: ImmediateMesh) -> void:
+	var origin := _point(selected.i, selected.j, selected.side)
+	for i in range(GIZMO_AXES.size()):
+		var direction: Vector3 = GIZMO_AXES[i]
+		var color: Color = GIZMO_COLORS[i]
+		var tip := origin + direction * GIZMO_LENGTH
+		var base := tip - direction * 0.24
+		_line(mesh_builder, origin, base, color, 0.04)
+		var reference := Vector3.RIGHT if direction == Vector3.UP else Vector3.UP
+		var across := direction.cross(reference) * 0.115
+		var up := direction.cross(across)
+		var corners := [base + across + up, base + across - up, base - across - up, base - across + up]
+		mesh_builder.surface_set_color(color)
+		for j in range(corners.size()):
+			mesh_builder.surface_add_vertex(tip)
+			mesh_builder.surface_add_vertex(corners[j])
+			mesh_builder.surface_add_vertex(corners[(j + 1) % corners.size()])
+
+
+func _pick_axis(mouse: Vector2) -> Vector3:
+	if selected.is_empty():
+		return Vector3.ZERO
+	var origin := _point(selected.i, selected.j, selected.side)
+	var start := camera.unproject_position(to_global(origin))
+	if start.distance_to(mouse) < 12.0:
+		return Vector3.ZERO
+	var nearest := 12.0
+	var result := Vector3.ZERO
+	for direction: Vector3 in GIZMO_AXES:
+		var end := camera.unproject_position(to_global(origin + direction * GIZMO_LENGTH))
+		if start.distance_squared_to(end) < 16.0:
+			continue
+		var closest := Geometry2D.get_closest_point_to_segment(mouse, start, end)
+		var pixels := closest.distance_to(mouse)
+		if pixels < nearest:
+			nearest = pixels
+			result = direction
+	return result
+
+
 func _drag(mouse: Vector2) -> void:
 	var world := to_global(initial)
 	var direction := global_basis * axis
@@ -219,6 +267,7 @@ func _drag(mouse: Vector2) -> void:
 	if screen_axis.length_squared() < 4.0:
 		message = "Orbit to see this axis"
 		return
+	# Project the cursor displacement onto the chosen local axis.
 	var offset := (mouse - drag_start).dot(screen_axis) / screen_axis.length_squared()
 	var proposed := initial + axis * offset
 	proposed.x *= int(grabbed.side)
@@ -237,19 +286,23 @@ func handle_event(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				grabbed = _pick(event.position).duplicate()
-				if grabbed.get("kind") == "point":
+				axis = _pick_axis(event.position)
+				if axis != Vector3.ZERO:
+					grabbed = selected.duplicate()
 					drag_start = event.position
-					initial = grabbed.pos
+					initial = _point(grabbed.i, grabbed.j, grabbed.side)
 					drag_snapshot = stations.duplicate(true)
-				elif not grabbed.is_empty():
-					resize_frame(grabbed.kind == "tier", grabbed.get("front", false), not event.shift_pressed)
-					grabbed = {}
+					return
+				var handle := _pick(event.position)
+				selected = handle.duplicate() if handle.get("kind") == "point" else {}
+				if not handle.is_empty() and selected.is_empty():
+					resize_frame(handle.kind == "tier", handle.get("front", false), not event.shift_pressed)
+				_redraw()
 			else:
 				if not grabbed.is_empty() and stations != drag_snapshot:
 					history.append(drag_snapshot)
 				grabbed = {}
-		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		elif grabbed.is_empty() and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			distance = clampf(distance + (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0), 6.0, 34.0)
 			_update_camera()
 	elif event is InputEventMouseMotion:
@@ -263,16 +316,7 @@ func handle_event(event: InputEvent) -> void:
 		if event.ctrl_pressed and event.physical_keycode == KEY_Z:
 			if not history.is_empty():
 				stations = history.pop_back()
+				selected.clear()
 				message = ""
 				_redraw()
 			return
-		match event.physical_keycode:
-			KEY_X:
-				axis = Vector3.RIGHT
-				axis_name = "X"
-			KEY_Y:
-				axis = Vector3.UP
-				axis_name = "Y"
-			KEY_Z:
-				axis = Vector3.BACK
-				axis_name = "Z"

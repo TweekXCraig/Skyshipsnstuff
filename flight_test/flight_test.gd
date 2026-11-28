@@ -42,7 +42,7 @@ func _physics_process(_delta: float) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		reticle.hide()
 		controls.offset_top = -72.0
-		controls.text = "Drag point  Shape    X/Y/Z  Axis    Orange +  Extend    Shift+click  Remove\nRMB  Orbit    Wheel  Zoom    Ctrl+Z  Undo    Enter  Keep draft    Esc  Cancel"
+		controls.text = "Click vertex  Select    Drag arrow  Move    Orange +  Extend    Shift+click  Remove\nRMB  Orbit    Wheel  Zoom    Ctrl+Z  Undo    Enter  Keep draft    Esc  Cancel"
 	interaction_requested = false
 
 

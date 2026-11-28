@@ -4,8 +4,9 @@ Open `project.godot` in Godot 4 and press F6 from the flight test scene or F5 fr
 
 ## Current playtest: shipyard frame editor
 
-Aim at the teal cylinder and press **E**. Drag either side of the cyan frame with
-the left mouse button. Press **X**, **Y** or **Z** to choose the drag axis.
+Aim at the teal cylinder and press **E**. Left-click a vertex on either side of the cyan frame.
+The selected vertex turns gold and displays three arrows. Drag red for width,
+green for height or blue for length. Click empty space to deselect.
 Port and starboard points move as a mirrored pair. Right-drag to orbit and scroll
 to zoom. Click an orange end handle to add a length bay, or the orange upper
 handle to add a tier. Shift-click the same handle to remove its outer bay or tier.
@@ -23,12 +24,13 @@ with E. The frame is a collision-free hologram throughout this playtest.
 The cylinder and preview origin live in `shipyard/shipyard.tscn`.
 `flight_test/flight_test.gd` handles the 12 m interaction ray, player and camera
 handoff, FPS display and editor HUD. `hull_editor/frame_editor.gd` owns the draft,
-mirrored picking and dragging, wireframe, undo history, limits and session state.
+vertex selection, arrow picking, mirrored dragging, wireframe, undo history,
+limits and session state. The arrow-based controls passed an interactive playtest.
 The starting two-bay, one-tier frame uses dimensions from
 `hull_editor/hull_geometry.gd`. Hull mesh generation, collision rebuilding and
 stern mount movement from the earlier docked prototype remain in the project.
 
-To check the editor, drag a port vertex and undo once. Extend to six bays and
+To check the editor, select a port vertex, drag its red arrow, and undo once. Extend to six bays and
 four tiers, then try a seventh bay. A rejected edit should preserve the shape.
 Keep the draft with Enter, reopen it, remove a tier, and cancel. Reopen again to
 confirm the kept tier is still present. The upper-right FPS counter should remain
