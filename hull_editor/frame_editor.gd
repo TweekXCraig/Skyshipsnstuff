@@ -9,6 +9,9 @@ const HEIGHT := 6.5
 const LENGTH := 10.0
 const GAP := 0.35
 const STEP := 1.25
+const EDGE_THICKNESS := 0.025
+const POINT_THICKNESS := 0.075
+const ADD_THICKNESS := 0.09
 const GRID_COLOR := Color(0.15, 0.95, 1.0)
 const POINT_COLOR := Color(0.85, 1.0, 1.0)
 const ADD_COLOR := Color(1.0, 0.63, 0.2)
@@ -38,6 +41,7 @@ func _ready() -> void:
 		stations.append([Vector3(section.x * 0.65, 0, z), Vector3(section.x, section.y, z)])
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.vertex_color_use_as_albedo = true
+	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hide()
 
@@ -71,11 +75,22 @@ func status() -> String:
 		stations.size() - 1, MAX_BAYS, stations[0].size() - 1, MAX_TIERS, axis_name, message]
 
 
-func _line(lines: ImmediateMesh, a: Vector3, b: Vector3, color: Color) -> void:
-	lines.surface_set_color(color)
-	lines.surface_add_vertex(a)
-	lines.surface_set_color(color)
-	lines.surface_add_vertex(b)
+# Draw solid beams so thickness is visible from any orbit angle.
+func _line(mesh_builder: ImmediateMesh, a: Vector3, b: Vector3, color: Color, thickness := EDGE_THICKNESS) -> void:
+	var direction := (b - a).normalized()
+	var reference := Vector3.RIGHT if absf(direction.dot(Vector3.UP)) > 0.95 else Vector3.UP
+	var across := direction.cross(reference).normalized() * thickness * 0.5
+	var up := direction.cross(across)
+	var corners := [across + up, across - up, -across - up, -across + up]
+	mesh_builder.surface_set_color(color)
+	for i in range(corners.size()):
+		var offset: Vector3 = corners[i]
+		var next: Vector3 = corners[(i + 1) % corners.size()]
+		for vertex in [a + offset, b + offset, b + next, a + offset, b + next, a + next]:
+			mesh_builder.surface_add_vertex(vertex)
+	for end in [a, b]:
+		for i in [0, 1, 2, 0, 2, 3]:
+			mesh_builder.surface_add_vertex(end + corners[i])
 
 
 func _point(i: int, j: int, side: int) -> Vector3:
@@ -87,14 +102,17 @@ func _point(i: int, j: int, side: int) -> Vector3:
 func _handle(lines: ImmediateMesh, pos: Vector3, data: Dictionary, color: Color) -> void:
 	data.pos = pos
 	handles.append(data)
+	var is_point: bool = data.kind == "point"
+	var thickness := POINT_THICKNESS if is_point else ADD_THICKNESS
+	var half_size := 0.12 if is_point else 0.17
 	for dir in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
-		_line(lines, pos - dir * 0.12, pos + dir * 0.12, color)
+		_line(lines, pos - dir * half_size, pos + dir * half_size, color, thickness)
 
 
 func _redraw() -> void:
 	handles.clear()
 	var lines := ImmediateMesh.new()
-	lines.surface_begin(Mesh.PRIMITIVE_LINES, ink)
+	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, ink)
 	if message.begins_with("Yard boundary") or message == "Outside yard boundary":
 		var corner := Vector3(-WIDTH, 0, -LENGTH)
 		for x in [0.0, 2.0 * WIDTH]:

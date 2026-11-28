@@ -11,6 +11,8 @@ to zoom. Click an orange end handle to add a length bay, or the orange upper
 handle to add a tier. Shift-click the same handle to remove its outer bay or tier.
 The yard supports six length bays, four vertical tiers and one adjustable-width
 bay across. A blocked edit leaves the last valid shape in place.
+The cyan edges are slimmer than the vertex grips and orange add handles, so
+the draggable points stand out when you orbit the frame.
 
 **Ctrl+Z** undoes one drag or topology change. **Enter** keeps the draft at this
 yard for the current run. **Esc** discards edits made since opening it. Reopen
