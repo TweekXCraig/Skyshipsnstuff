@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://flight_test/flight_test.gd" id="1_test"]
-[ext_resource type="PackedScene" path="res://skyship/skyship.tscn" id="2_ship"]
+[ext_resource type="PackedScene" path="res://shipyard/shipyard.tscn" id="2_yard"]
 
 [ext_resource type="PackedScene" path="res://player/float_player.tscn" id="3_player"]
 
@@ -337,8 +337,8 @@ mesh = SubResource("Mesh_FarIsland3")
 position = Vector3(57, -14, -174)
 mesh = SubResource("Mesh_FarIsland4")
 
-[node name="Skyship" parent="." instance=ExtResource("2_ship")]
-position = Vector3(0, 1.28, 2)
+[node name="Shipyard" parent="." instance=ExtResource("2_yard")]
+position = Vector3(0, 1.4, 2)
 
 [node name="FloatPlayer" parent="." instance=ExtResource("3_player")]
 position = Vector3(0, 1.1, 9)
@@ -387,3 +387,16 @@ theme_override_font_sizes/font_size = 22
 text = "+"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="FPS" type="Label" parent="HUD"]
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -148.0
+offset_top = 18.0
+offset_right = -24.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0.04, 0.08, 0.13, 1)
+theme_override_constants/shadow_offset_x = 2
+theme_override_constants/shadow_offset_y = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 2

@@ -84,7 +84,6 @@ mass = 12.0
 can_sleep = false
 continuous_cd = true
 script = ExtResource("1_ship")
-engine_mount = 1
 
 [node name="HullCollision" type="CollisionShape3D" parent="." unique_id=1388107072]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.185, -0.33)

@@ -1,0 +1,260 @@
+extends MeshInstance3D
+
+# Each row is a longitudinal station. Each entry is a starboard vertex at a deck boundary.
+const HullGeometry = preload("res://hull_editor/hull_geometry.gd")
+const MAX_BAYS := 6
+const MAX_TIERS := 4
+const WIDTH := 4.0
+const HEIGHT := 6.5
+const LENGTH := 10.0
+const GAP := 0.35
+const STEP := 1.25
+const GRID_COLOR := Color(0.15, 0.95, 1.0)
+const POINT_COLOR := Color(0.85, 1.0, 1.0)
+const ADD_COLOR := Color(1.0, 0.63, 0.2)
+
+var stations: Array = []
+var history: Array = []
+var snapshot: Array = []
+var handles: Array[Dictionary] = []
+var axis := Vector3.RIGHT
+var axis_name := "X"
+var grabbed: Dictionary = {}
+var drag_start := Vector2.ZERO
+var initial := Vector3.ZERO
+var drag_snapshot: Array = []
+var yaw := 0.8
+var elevation := 0.38
+var distance := 15.0
+var message := ""
+var camera: Camera3D
+var ink := StandardMaterial3D.new()
+
+
+func _ready() -> void:
+	for index in range(3):
+		var section: Vector2 = HullGeometry.DEFAULT_SECTIONS[index]
+		var z: float = HullGeometry.SECTION_Z[index]
+		stations.append([Vector3(section.x * 0.65, 0, z), Vector3(section.x, section.y, z)])
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.vertex_color_use_as_albedo = true
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	hide()
+
+
+func open(view: Camera3D) -> void:
+	camera = view
+	snapshot = stations.duplicate(true)
+	history.clear()
+	message = ""
+	show()
+	_redraw()
+	_update_camera()
+
+
+func close(keep: bool) -> void:
+	if not keep:
+		stations = snapshot.duplicate(true)
+	grabbed.clear()
+	hide()
+
+
+func _update_camera() -> void:
+	var focus := global_position + Vector3.UP * 1.5
+	var direction := Vector3(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation))
+	camera.global_position = focus + direction * distance
+	camera.look_at(focus)
+
+
+func status() -> String:
+	return "%d/%d bays    %d/%d tiers    Drag axis: %s    %s" % [
+		stations.size() - 1, MAX_BAYS, stations[0].size() - 1, MAX_TIERS, axis_name, message]
+
+
+func _line(lines: ImmediateMesh, a: Vector3, b: Vector3, color: Color) -> void:
+	lines.surface_set_color(color)
+	lines.surface_add_vertex(a)
+	lines.surface_set_color(color)
+	lines.surface_add_vertex(b)
+
+
+func _point(i: int, j: int, side: int) -> Vector3:
+	var point: Vector3 = stations[i][j]
+	point.x *= side
+	return point
+
+
+func _handle(lines: ImmediateMesh, pos: Vector3, data: Dictionary, color: Color) -> void:
+	data.pos = pos
+	handles.append(data)
+	for dir in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:
+		_line(lines, pos - dir * 0.12, pos + dir * 0.12, color)
+
+
+func _redraw() -> void:
+	handles.clear()
+	var lines := ImmediateMesh.new()
+	lines.surface_begin(Mesh.PRIMITIVE_LINES, ink)
+	if message.begins_with("Yard boundary") or message == "Outside yard boundary":
+		var corner := Vector3(-WIDTH, 0, -LENGTH)
+		for x in [0.0, 2.0 * WIDTH]:
+			for z in [0.0, 2.0 * LENGTH]:
+				var base := corner + Vector3(x, 0, z)
+				_line(lines, base, base + Vector3.UP * HEIGHT, ADD_COLOR)
+				for y in [0.0, HEIGHT]:
+					var edge: Vector3 = base + Vector3.UP * y
+					if x == 0:
+						_line(lines, edge, edge + Vector3.RIGHT * 2.0 * WIDTH, ADD_COLOR)
+					if z == 0:
+						_line(lines, edge, edge + Vector3.BACK * 2.0 * LENGTH, ADD_COLOR)
+	for i in range(stations.size()):
+		for j in range(stations[i].size()):
+			_line(lines, _point(i,j,-1), _point(i,j,1), GRID_COLOR)
+			for side in [-1, 1]:
+				var pos := _point(i, j, side)
+				if i > 0:
+					_line(lines, pos, _point(i-1,j,side), GRID_COLOR)
+				if j > 0:
+					_line(lines, pos, _point(i,j-1,side), GRID_COLOR)
+				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, POINT_COLOR)
+	for i in [0, stations.size()-1]:
+		var direction := -1 if i == 0 else 1
+		var end := _point(i, 0, 1)
+		end.x = 0
+		_handle(lines, end + Vector3.BACK * direction * 0.5, {"kind":"bay","front":i == 0}, ADD_COLOR)
+	var top := _point(stations.size()/2, stations[0].size()-1, 1)
+	top.x = 0
+	_handle(lines, top + Vector3.UP * 0.5, {"kind":"tier"}, ADD_COLOR)
+	lines.surface_end()
+	mesh = lines
+
+
+func resize_frame(tier: bool, front: bool, add: bool) -> void:
+	var count: int = stations[0].size()-1 if tier else stations.size()-1
+	var limit := MAX_TIERS if tier else MAX_BAYS
+	if (add and count >= limit) or (not add and count <= 1):
+		message = "Tier limit reached" if tier else "Bay limit reached"
+		return
+	var before := stations.duplicate(true)
+	if tier:
+		for row in stations:
+			if add:
+				row.append(row.back() + Vector3.UP * STEP)
+			else:
+				row.pop_back()
+	elif add:
+		var row: Array = (stations.front() if front else stations.back()).duplicate()
+		for j in range(row.size()):
+			row[j].z += -STEP if front else STEP
+		stations.insert(0 if front else stations.size(), row)
+	else:
+		stations.remove_at(0 if front else stations.size()-1)
+	if not _valid():
+		stations = before
+		message = "Outside yard boundary"
+		_redraw()
+		return
+	history.append(before)
+	message = ""
+	_redraw()
+
+
+func _valid() -> bool:
+	for i in range(stations.size()):
+		for j in range(stations[i].size()):
+			var p: Vector3 = stations[i][j]
+			if p.x < GAP or p.x > WIDTH or p.y < 0 or p.y > HEIGHT or absf(p.z) > LENGTH:
+				return false
+			# Separate adjacent rows and levels even when control points are skewed.
+			if i > 0:
+				for previous in stations[i-1]:
+					if p.z - previous.z < GAP:
+						return false
+			if j > 0:
+				for row in stations:
+					if p.y - row[j-1].y < GAP:
+						return false
+	return true
+
+
+func _pick(mouse: Vector2) -> Dictionary:
+	var nearest := 15.0
+	var result := {}
+	var best_depth := INF
+	for handle in handles:
+		var world := to_global(handle.pos)
+		if camera.is_position_behind(world):
+			continue
+		var pixels := camera.unproject_position(world).distance_to(mouse)
+		var depth := camera.global_position.distance_to(world)
+		if pixels < nearest or (is_equal_approx(pixels, nearest) and depth < best_depth):
+			nearest = pixels
+			best_depth = depth
+			result = handle
+	return result
+
+
+func _drag(mouse: Vector2) -> void:
+	var world := to_global(initial)
+	var direction := global_basis * axis
+	var screen_axis := camera.unproject_position(world + direction) - camera.unproject_position(world)
+	if screen_axis.length_squared() < 4.0:
+		message = "Orbit to see this axis"
+		return
+	var offset := (mouse - drag_start).dot(screen_axis) / screen_axis.length_squared()
+	var proposed := initial + axis * offset
+	proposed.x *= int(grabbed.side)
+	var previous: Vector3 = stations[grabbed.i][grabbed.j]
+	stations[grabbed.i][grabbed.j] = proposed
+	if not _valid():
+		stations[grabbed.i][grabbed.j] = previous
+		message = "Yard boundary or minimum spacing reached"
+		_redraw()
+		return
+	message = ""
+	_redraw()
+
+
+func handle_event(event: InputEvent) -> void:
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if event.pressed:
+				grabbed = _pick(event.position).duplicate()
+				if grabbed.get("kind") == "point":
+					drag_start = event.position
+					initial = grabbed.pos
+					drag_snapshot = stations.duplicate(true)
+				elif not grabbed.is_empty():
+					resize_frame(grabbed.kind == "tier", grabbed.get("front", false), not event.shift_pressed)
+					grabbed = {}
+			else:
+				if not grabbed.is_empty() and stations != drag_snapshot:
+					history.append(drag_snapshot)
+				grabbed = {}
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			distance = clampf(distance + (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0), 6.0, 34.0)
+			_update_camera()
+	elif event is InputEventMouseMotion:
+		if not grabbed.is_empty():
+			_drag(event.position)
+		elif event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			yaw -= event.relative.x * 0.01
+			elevation = clampf(elevation + event.relative.y * 0.008, -0.25, 1.35)
+			_update_camera()
+	elif event is InputEventKey and event.pressed and not event.echo and grabbed.is_empty():
+		if event.ctrl_pressed and event.physical_keycode == KEY_Z:
+			if not history.is_empty():
+				stations = history.pop_back()
+				message = ""
+				_redraw()
+			return
+		match event.physical_keycode:
+			KEY_X:
+				axis = Vector3.RIGHT
+				axis_name = "X"
+			KEY_Y:
+				axis = Vector3.UP
+				axis_name = "Y"
+			KEY_Z:
+				axis = Vector3.BACK
+				axis_name = "Z"

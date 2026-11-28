@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://hull_editor/frame_editor.gd" id="FrameScript"]
+
+[sub_resource type="StandardMaterial3D" id="Material_yard"]
+albedo_color = Color(0.12, 0.42, 0.45, 1)
+metallic = 0.35
+
+[sub_resource type="CylinderMesh" id="Mesh_yard"]
+material = SubResource("Material_yard")
+top_radius = 1.5
+bottom_radius = 1.5
+height = 1.8
+
+[sub_resource type="CylinderShape3D" id="Shape_yard"]
+radius = 1.5
+height = 1.8
+
+[node name="Shipyard" type="StaticBody3D"]
+
+[node name="Pedestal" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_yard")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_yard")
+
+[node name="ShipSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 1.68, 0)
+
+[node name="FrameEditor" type="MeshInstance3D" parent="ShipSpawn"]
+script = ExtResource("FrameScript")

@@ -1,6 +1,40 @@
-# Skyship Flight Test
+# Skyshipsnstuff
 
 Open `project.godot` in Godot 4 and press F6 from the flight test scene or F5 from anywhere.
+
+## Current playtest: shipyard frame editor
+
+Aim at the teal cylinder and press **E**. Drag either side of the cyan frame with
+the left mouse button. Press **X**, **Y** or **Z** to choose the drag axis.
+Port and starboard points move as a mirrored pair. Right-drag to orbit and scroll
+to zoom. Click an orange end handle to add a length bay, or the orange upper
+handle to add a tier. Shift-click the same handle to remove its outer bay or tier.
+The yard supports six length bays, four vertical tiers and one adjustable-width
+bay across. A blocked edit leaves the last valid shape in place.
+
+**Ctrl+Z** undoes one drag or topology change. **Enter** keeps the draft at this
+yard for the current run. **Esc** discards edits made since opening it. Reopen
+with E. The frame is a collision-free hologram throughout this playtest.
+
+### Editor implementation and checks
+
+The cylinder and preview origin live in `shipyard/shipyard.tscn`.
+`flight_test/flight_test.gd` handles the 12 m interaction ray, player and camera
+handoff, FPS display and editor HUD. `hull_editor/frame_editor.gd` owns the draft,
+mirrored picking and dragging, wireframe, undo history, limits and session state.
+The starting two-bay, one-tier frame uses dimensions from
+`hull_editor/hull_geometry.gd`. Hull mesh generation, collision rebuilding and
+stern mount movement from the earlier docked prototype remain in the project.
+
+To check the editor, drag a port vertex and undo once. Extend to six bays and
+four tiers, then try a seventh bay. A rejected edit should preserve the shape.
+Keep the draft with Enter, reopen it, remove a tier, and cancel. Reopen again to
+confirm the kept tier is still present. The upper-right FPS counter should remain
+visible when entering and leaving the editor.
+
+## Earlier flight prototype reference
+
+The sections below describe the previous ship-spawning and piloting workflow.
 
 | Input | Floating | At the helm |
 | --- | --- | --- |
@@ -8,12 +42,12 @@ Open `project.godot` in Godot 4 and press F6 from the flight test scene or F5 fr
 | W / S | Move forward / back | Apply forward / reverse thrust |
 | A / D | Strafe left / right | Yaw left / right |
 | Space / C | Float up / down | Climb / descend |
-| E | Steer the ship when the crosshair is on it and you are within reach | Leave the helm |
+| E | Spawn at the shipyard or steer the ship under the crosshair | Leave the helm |
 | R | Reset the scene | Reset the scene |
 
 Press Esc to release the mouse and click to capture it again.
 
-Aim the crosshair at the ship and press E. Climb about 8 m, then release Space and check that altitude settles. Fly toward the orange platform and release W early to let the ship slow. Turn with A or D and hold C to land. Press E again to return to floating controls.
+Aim at the teal shipyard cylinder and press E to spawn the test ship. Aim up at its hull and press E again to board. Climb about 8 m, then release Space and check that altitude settles. Fly toward the orange platform and release W early to let the ship slow. Turn with A or D and hold C to land. Press E again to return to floating controls.
 
 Open `skyship/skyship.tscn` and select its root node to tune **Lift**, **Thrust**, and **Damping**. Lift sets how much force the controller can add or remove around hover. Thrust sets the forward engine force. Damping sets how quickly the ship loses horizontal speed when you release the throttle.
 
@@ -32,7 +66,7 @@ The Skyship Inspector's **Attitude** group exposes **Max Pitch Degrees**, **Max 
 
 ### Regression playtest
 
-1. Start the scene and confirm that Space moves the capsule while the ship stays on the pad.
+1. Start the scene and press E while aiming at the teal cylinder. Confirm one ship appears above it. Space should still move the capsule while the ship stays docked.
 2. Look away and press E, then aim at the ship and press E again. Only the second press should board.
 3. Climb and turn. Confirm the pill stays attached and the chase camera follows the ship.
 4. Gain clearance with Space, then hold W while moving the mouse up. Check that the ship climbs while moving forward. Move the mouse down with W held and check that it descends.
@@ -41,12 +75,12 @@ The Skyship Inspector's **Attitude** group exposes **Max Pitch Degrees**, **Max 
 
 ## Engine placement test
 
-Select the Skyship root in the flight test scene. Set **Engine Placement > Engine Mount**
+Open the Skyship scene and select its root node. Set **Engine Placement > Engine Mount**
 to **Center** or **Starboard** before the run. The same engine moves between the stern
 markers at runtime, so mass, collider and thrust stay fixed. Thrust acts along the
 engine's forward axis at the selected mount. Damping and lift still act centrally.
 
-For each mount, start a fresh run, board, climb to about 8 m, and let the ship settle.
+For each mount, start a fresh run, spawn the ship at the yard, board, climb to about 8 m, and let the ship settle.
 Hold W for three seconds with no yaw or mouse input. Center should track straight.
 Starboard should pull the bow to port. Try the same pair with **Attitude > Yaw Response**
 set to 16 for a clearer comparison. The normal value of 32 resists the turn more strongly.
@@ -55,3 +89,17 @@ The interactive engine placement test is confirmed. In the three-second headless
 comparison at yaw response 16, Center produced no measurable turn or lateral
 drift. Starboard turned about 151 degrees to port and drifted 17.4 m to port.
 This completes the engine placement milestone in the shipbuilding roadmap.
+
+## Editable hull prototype
+
+Board the ship and let it settle on either landing pad. Press **H** to open the
+hull editor. Choose **1** for bow, **2** for midship or **3** for stern. The selected
+section is outlined in orange. **Left/Right** change width and **Up/Down** change
+keel depth. Press **H** to apply the layout or **Esc** to cancel.
+
+Section edits generate a new hull mesh and update the position of the starboard
+engine mount when the stern width changes. Applying the draft rebuilds the
+collision shapes and keeps the hull clear of the pad. Climb and land with the new
+shape, then reopen the editor to check that your edits remain for the current run.
+Reset reloads the original ship. Part fitting, derived mass and layout saving
+are later roadmap steps.
