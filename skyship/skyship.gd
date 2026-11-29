@@ -1,7 +1,9 @@
 extends RigidBody3D
 
-## Vertical control authority in newtons, in addition to the force needed to hover.
-@export_range(1.0, 500.0, 1.0, "or_greater", "suffix:N") var lift: float = 240.0
+## Maximum supported total mass, including the frame and fittings.
+@export_range(1.0, 5000.0, 1.0, "or_greater", "suffix:kg") var lift_capacity := 1000.0
+## Converts nominal engine ratings into flight force at the new ship mass scale.
+@export_range(1.0, 50.0, 0.5, "or_greater") var engine_force_scale := 25.0
 ## Horizontal velocity damping. Higher values slow the ship more quickly.
 @export_range(0.0, 5.0, 0.05, "or_greater", "suffix:/s") var damping: float = 0.8
 
@@ -40,10 +42,22 @@ var is_piloted := false
 var mouse_tilt := Vector2.ZERO
 var inherited_actions: Array[StringName] = []
 var engine_reference_half_width := 1.0
+var frame_mass := 12.0
 
 
 func _ready() -> void:
 	hover_altitude = global_position.y
+	update_mass()
+	child_order_changed.connect(update_mass)
+
+
+func update_mass() -> void:
+	# Fittings change the supported mass. The frame's center of mass stays fixed.
+	var total := frame_mass
+	for child in get_children():
+		if child is PlaceablePart:
+			total += child.part_mass
+	mass = total
 
 
 func begin_piloting() -> void:
@@ -90,10 +104,10 @@ func _physics_process(delta: float) -> void:
 		var output := _engine_output()
 		var drive := throttle if throttle > 0.0 else throttle * 0.5
 		var local_force := Vector3(output.x, output.y, output.z)
-		drive_force = global_basis * local_force * drive
+		drive_force = global_basis * local_force * drive * engine_force_scale
 		# Leave enough manual yaw authority to counter even a very asymmetric build.
 		var yaw_limit := yaw_speed * yaw_response * mass * 0.65
-		apply_torque(Vector3.UP * clampf(output.w * drive, -yaw_limit, yaw_limit))
+		apply_torque(Vector3.UP * clampf(output.w * drive * engine_force_scale, -yaw_limit, yaw_limit))
 
 	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	var vertical_speed := clampf((hover_altitude - altitude) * 1.8, -DESCENT_SPEED, CLIMB_SPEED)
@@ -106,8 +120,10 @@ func _physics_process(delta: float) -> void:
 		hover_altitude = altitude
 		correction = -linear_velocity.y * damping * mass
 
-	var lift_force := maxf(0.0, mass * gravity + clampf(correction, -lift, lift))
-	apply_central_force(Vector3.UP * lift_force)
+	# Positive vertical engine thrust shares the lift budget.
+	var upward_force := clampf(mass * gravity + correction + maxf(0.0, drive_force.y), 0.0, lift_capacity * gravity)
+	drive_force.y = minf(0.0, drive_force.y)
+	apply_central_force(Vector3.UP * upward_force)
 
 	var horizontal_velocity := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 	apply_central_force(drive_force - horizontal_velocity * damping * mass)

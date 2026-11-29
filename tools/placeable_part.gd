@@ -10,6 +10,7 @@ const SOLID_LAYER := 8
 @export var mount: Mount = Mount.SURFACE
 ## Optional seat used by parts that provide ship steering.
 @export var steering_position: Marker3D
+@export_range(0.0, 1000.0, 1.0, "or_greater", "suffix:kg") var part_mass := 0.0
 @export_range(0.0, 2.0, 0.005, "or_greater", "suffix:m") var mount_gap := 0.015
 
 @onready var visual: MeshInstance3D = $Visual

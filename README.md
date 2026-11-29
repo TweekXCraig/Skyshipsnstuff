@@ -35,6 +35,26 @@ Use **W/S** for thrust, **A/D** for yaw, the **mouse** for pitch and roll, and
 stabilization. Attached engines supply thrust. Press **E** again to leave the helm
 and return to character controls.
 
+### Player inventory
+
+Press **I** in character mode to open the 6 × 5 inventory grid. Aim at a
+material bundle on the launch platform and press **E** to collect it.
+Timber takes 3 × 1 cells, iron ore 2 × 2, and sky crystals 1 × 2.
+Left-click a stack to pick it up in the grid, right-click to rotate it,
+then left-click to place or merge it. Shift-click picks up half a stack.
+**I** or **Esc** closes the panel. Inventory is kept for the current run.
+
+### Ship mass and lift
+
+The HUD shows total mass, the **1,000 kg** lift rating, and remaining
+capacity. Beam mass uses volume at 200 kg/m³, and decking adds 3 kg/m².
+The default bare frame weighs about **482 kg**. Each helm and engine
+adds **100 kg**, so a helm and two engines leave about **218 kg** in reserve.
+
+The frame's center of mass is calculated once when it is built. Fitting
+or removing parts updates total mass. An overloaded ship cannot sustain
+hover, even with upward engine thrust.
+
 ### Save and restore a ship
 
 While in character mode, press **Ctrl+K** to save the current ship to **Yard

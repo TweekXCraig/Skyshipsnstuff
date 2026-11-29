@@ -22,6 +22,7 @@ collision_mask = 0
 monitoring = false
 script = ExtResource("1_engine")
 mount = 2
+part_mass = 100.0
 
 [node name="Visual" type="MeshInstance3D" parent="."]
 mesh = SubResource("Mesh_engine")

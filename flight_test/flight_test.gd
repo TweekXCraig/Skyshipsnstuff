@@ -3,6 +3,7 @@ extends Node3D
 const INTERACTION_DISTANCE := 12.0
 const SAVE_PATH := "user://yard-layout.save"
 const SAVE_VERSION := 1
+const MaterialPickup := preload("res://player/material_pickup.gd")
 var interaction_requested := false
 var building_frame := false
 var materialized_frame
@@ -20,6 +21,7 @@ var save_notice := ""
 @onready var controls: Label = $HUD/Controls
 @onready var reticle: Label = $HUD/Reticle
 @onready var part_tools = $PartTools
+@onready var inventory_panel = $HUD/Inventory
 
 
 func _ready() -> void:
@@ -44,7 +46,7 @@ func _return_to_player() -> void:
 
 func _update_character_controls() -> void:
 	controls.text = "WASD  Float     Space/C  Up/Down     F  Walk" if player.free_float else "WASD  Move     Space  Jump     C  Roll     F  Float"
-	controls.text += "     Mouse  Look     1-4 / Wheel  Tools"
+	controls.text += "     Mouse  Look     1-4 / Wheel  Tools     I  Inventory"
 	if materialized_frame == null:
 		controls.text += "     E  Edit frame"
 	else:
@@ -53,7 +55,7 @@ func _update_character_controls() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if editor.visible or building_frame:
+	if editor.visible or building_frame or inventory_panel.visible:
 		return
 	if not player.free_float and player.global_position.y < player_spawn_pose.origin.y - 18.0:
 		player.transform = player_spawn_pose
@@ -72,10 +74,17 @@ func _physics_process(_delta: float) -> void:
 	var end: Vector3 = origin - player.camera.global_basis.z * (INTERACTION_DISTANCE + 5.0)
 	var query := PhysicsRayQueryParameters3D.create(origin, end)
 	query.exclude = [player.get_rid()]
-	query.collide_with_areas = materialized_frame != null
-	query.collision_mask = 3 if materialized_frame != null else 1
+	query.collide_with_areas = true
+	query.collision_mask = (3 if materialized_frame != null else 1) | MaterialPickup.PICKUP_LAYER
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
+	if in_reach and hit.collider is MaterialPickup:
+		var pickup: MaterialPickup = hit.collider
+		readout.text = "E  Pick up %s × %d" % [pickup.item_name(), pickup.quantity]
+		if interaction_requested:
+			_show_save_notice(pickup.collect_into(inventory_panel.inventory))
+		interaction_requested = false
+		return
 	if materialized_frame != null:
 		var helm := hit.get("collider") as PlaceablePart
 		var can_board: bool = in_reach and helm != null and helm.get_parent() == materialized_frame and helm.steering_position != null
@@ -109,6 +118,13 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	$HUD/FPS.text = "%d FPS" % Engine.get_frames_per_second()
+	$HUD/ShipMass.visible = materialized_frame != null
+	if materialized_frame != null:
+		var total: float = materialized_frame.mass
+		var capacity: float = materialized_frame.lift_capacity
+		var reserve := capacity - total
+		var load_hint := "%d kg reserve" % roundi(reserve) if reserve >= 0.0 else "%d kg overloaded" % roundi(-reserve)
+		$HUD/ShipMass.text = "%d / %d kg   %s" % [roundi(total), roundi(capacity), load_hint]
 	if editor.visible:
 		readout.text = "Building frame…" if building_frame else editor.status()
 	elif materialized_frame != null and materialized_frame.is_piloted:
@@ -119,6 +135,22 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if building_frame:
+		return
+	var inventory_key: bool = event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_I
+	if inventory_panel.visible:
+		if inventory_key or event.is_action_pressed("ui_cancel"):
+			inventory_panel.hide()
+			_return_to_player()
+		return
+	if inventory_key and not editor.visible and (materialized_frame == null or not materialized_frame.is_piloted):
+		interaction_requested = false
+		save_notice_until = 0
+		player.reset_motion()
+		player.set_physics_process(false)
+		part_tools.set_active(false)
+		reticle.hide()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		inventory_panel.open()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.physical_keycode in [KEY_K, KEY_L]:
 		if not editor.visible and (materialized_frame == null or not materialized_frame.is_piloted):

@@ -18,6 +18,7 @@ collision_mask = 0
 monitoring = false
 script = ExtResource("1_placeable")
 mount = 0
+part_mass = 100.0
 steering_position = NodePath("SteeringPosition")
 
 [node name="Visual" type="MeshInstance3D" parent="."]

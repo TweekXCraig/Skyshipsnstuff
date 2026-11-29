@@ -35,6 +35,8 @@ const STEP := 1.25         # distance a new bay or tier is extruded
 const EDGE_THICKNESS := 0.025                # hologram beam cross-section
 const MATERIALIZED_SCALE := 2.0              # real frame is the draft scaled by this
 const MATERIALIZED_BEAM_THICKNESS := 0.12
+const BEAM_DENSITY := 200.0 # kg/m³ for lightweight structural timber
+const DECK_MASS_PER_AREA := 3.0 # kg/m² for lightweight decking
 const BEAM_VERTEX_COUNT := 36 # Four side quads and two end caps.    # real frame beam cross-section
 const POINT_THICKNESS := 0.075               # vertex grip cross-section
 const ADD_THICKNESS := 0.09                  # orange add-handle cross-section
@@ -319,8 +321,8 @@ func build_physical_frame() -> RigidBody3D:
 	frame.add_child(visual)
 	var bounds := beams.get_aabb()
 	frame.engine_reference_half_width = bounds.size.x * 0.5
-	frame.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
-	frame.center_of_mass = bounds.get_center()
+	var frame_mass := 0.0
+	var mass_moment := Vector3.ZERO
 
 	# Moving bodies need convex shapes. Keep the spaces between beams and decks open.
 	var beam_vertices: PackedVector3Array = beams.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
@@ -332,6 +334,9 @@ func build_physical_frame() -> RigidBody3D:
 		var up := Vector3.RIGHT if absf(direction.dot(Vector3.UP)) > 0.95 else Vector3.UP
 		var box := BoxShape3D.new()
 		box.size = Vector3(MATERIALIZED_BEAM_THICKNESS, MATERIALIZED_BEAM_THICKNESS, a.distance_to(b))
+		var beam_mass := box.size.x * box.size.y * box.size.z * BEAM_DENSITY
+		frame_mass += beam_mass
+		mass_moment += (a + b) * 0.5 * beam_mass
 		var collider := CollisionShape3D.new()
 		collider.shape = box
 		collider.transform = Transform3D(Basis.looking_at(direction, up), (a + b) * 0.5)
@@ -340,6 +345,13 @@ func build_physical_frame() -> RigidBody3D:
 			await get_tree().process_frame
 	if beams.get_surface_count() > 1:
 		var decks: PackedVector3Array = beams.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+		for index in range(0, decks.size(), 3):
+			var a := decks[index]
+			var b := decks[index + 1]
+			var c := decks[index + 2]
+			var deck_mass := (b - a).cross(c - a).length() * 0.5 * DECK_MASS_PER_AREA
+			frame_mass += deck_mass
+			mass_moment += (a + b + c) / 3.0 * deck_mass
 		for index in range(0, decks.size(), 6):
 			var triangle := decks.slice(index, index + 3)
 			var fourth := decks[index + 5]
@@ -353,6 +365,9 @@ func build_physical_frame() -> RigidBody3D:
 			if (index + 6) % 48 == 0:
 				await get_tree().process_frame
 	_add_exterior_envelope(frame)
+	frame.frame_mass = frame_mass
+	frame.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	frame.center_of_mass = mass_moment / frame_mass
 	return frame
 
 
