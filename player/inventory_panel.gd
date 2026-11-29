@@ -89,6 +89,7 @@ class InventoryGrid extends Control:
 var grid: InventoryGrid
 var storage_grid: InventoryGrid
 var storage_column: VBoxContainer
+var storage_title: Label
 var selection := Selection.new()
 
 func _ready() -> void:
@@ -123,6 +124,7 @@ func _ready() -> void:
 	storage_column = VBoxContainer.new()
 	columns.add_child(storage_column)
 	storage_grid = _add_grid(storage_column, "Box", Vector2i(4, 4))
+	storage_title = storage_column.get_child(0)
 	var player_column := VBoxContainer.new()
 	columns.add_child(player_column)
 	grid = _add_grid(player_column, "Inventory", inventory.grid_size)
@@ -147,11 +149,14 @@ func _add_grid(column: VBoxContainer, caption: String, dimensions: Vector2i) -> 
 	return result
 
 
-func open(storage: RefCounted = null) -> void:
+func open(storage: RefCounted = null, caption := "Box") -> void:
 	selection.index = -1
 	selection.origin = null
 	storage_grid.inventory = storage
 	storage_column.visible = storage != null
+	if storage != null:
+		storage_title.text = caption
+		storage_grid.custom_minimum_size = Vector2(storage.grid_size * InventoryGrid.CELL)
 	grid._clear_hover()
 	storage_grid._clear_hover()
 	show()

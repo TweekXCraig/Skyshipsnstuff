@@ -5,6 +5,7 @@ const SAVE_PATH := "user://yard-layout.save"
 const SAVE_VERSION := 1
 const MaterialPickup := preload("res://player/material_pickup.gd")
 const StorageBox := preload("res://tools/storage_box.gd")
+const CargoChest := preload("res://tools/cargo_chest.gd")
 var interaction_requested := false
 var building_frame := false
 var materialized_frame
@@ -76,13 +77,21 @@ func _physics_process(_delta: float) -> void:
 	var query := PhysicsRayQueryParameters3D.create(origin, end)
 	query.exclude = [player.get_rid()]
 	query.collide_with_areas = true
-	query.collision_mask = (3 if materialized_frame != null else 1) | MaterialPickup.PICKUP_LAYER
+	query.collision_mask = 3 | MaterialPickup.PICKUP_LAYER
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
 	if in_reach and hit.collider is StorageBox:
 		readout.text = "E  Open storage box"
 		if interaction_requested:
 			_open_inventory(hit.collider.inventory)
+		interaction_requested = false
+		return
+	if in_reach and hit.collider is CargoChest:
+		readout.text = "E  Open cargo chest"
+		if not tool_hint.is_empty():
+			readout.text += "     " + tool_hint
+		if interaction_requested:
+			_open_inventory(hit.collider.inventory, "Cargo chest")
 		interaction_requested = false
 		return
 	if in_reach and hit.collider is MaterialPickup:
@@ -188,7 +197,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.look_with_mouse(event.relative)
 
 
-func _open_inventory(storage: RefCounted = null) -> void:
+func _open_inventory(storage: RefCounted = null, caption := "Box") -> void:
 	interaction_requested = false
 	save_notice_until = 0
 	player.reset_motion()
@@ -196,7 +205,7 @@ func _open_inventory(storage: RefCounted = null) -> void:
 	part_tools.set_active(false)
 	reticle.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	inventory_panel.open(storage)
+	inventory_panel.open(storage, caption)
 
 
 func _materialize_frame() -> void:

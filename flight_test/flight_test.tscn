@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://player/material_pickup.gd" id="8_material"]
 [ext_resource type="Script" path="res://player/inventory_panel.gd" id="9_inventory"]
 [ext_resource type="PackedScene" path="res://tools/storage_box.tscn" id="10_storage"]
+[ext_resource type="PackedScene" path="res://tools/cargo_chest.tscn" id="11_chest"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.15, 0.35, 0.54, 1)
@@ -218,6 +219,9 @@ position = Vector3(0, 1.4, 2)
 
 [node name="StorageBox" parent="." instance=ExtResource("10_storage")]
 position = Vector3(-2.65, 0.9, 1.5)
+
+[node name="CargoChest" parent="." instance=ExtResource("11_chest")]
+position = Vector3(-1.9, 0.825, 4.6)
 
 [node name="FloatPlayer" parent="." instance=ExtResource("3_player")]
 position = Vector3(0, 1.1, 9)

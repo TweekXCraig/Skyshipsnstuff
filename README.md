@@ -49,6 +49,10 @@ empty **4 × 4** grid on the left, with your inventory on the right.
 Use the same stack controls to transfer items between the two grids.
 Box contents remain available when you close and reopen it during the run.
 
+The green **cargo chest** has a **4 × 5** grid. Open it with **E**, then use
+**Move / Place** to fit it to the ship. Its contents stay inside when you
+move it, and **E** opens it again once fitted.
+
 ### Ship mass and lift
 
 The HUD shows total mass, the **1,000 kg** lift rating, and remaining
