@@ -225,6 +225,13 @@ position = Vector3(-2.8, 1.025, 5.3)
 [node name="TestEngine" parent="." instance=ExtResource("7_engine")]
 position = Vector3(-4.2, 0.9, 5.3)
 
+[node name="MatchingEngine" parent="." instance=ExtResource("7_engine")]
+position = Vector3(-4.2, 0.9, 3.8)
+
+[node name="StrongerEngine" parent="." instance=ExtResource("7_engine")]
+position = Vector3(-4.2, 0.9, 2.3)
+engine_power = 120.0
+
 [node name="PartTools" type="Node3D" parent="." node_paths=PackedStringArray("toolbar")]
 script = ExtResource("4_tools")
 toolbar = NodePath("../HUD/Toolbar")

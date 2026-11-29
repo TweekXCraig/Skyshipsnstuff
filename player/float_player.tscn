@@ -18,6 +18,7 @@ height = 1.55
 radius = 0.22
 
 [node name="FloatPlayer" type="CharacterBody3D"]
+collision_mask = 9
 motion_mode = 1
 script = ExtResource("1_player")
 
@@ -28,7 +29,8 @@ shape = SubResource("Shape_player")
 mesh = SubResource("Mesh_player")
 
 [node name="CameraArm" type="SpringArm3D" parent="."]
-position = Vector3(0, 0.45, 0)
+position = Vector3(0.75, 0.45, 0)
+collision_mask = 9
 shape = SubResource("Shape_camera")
 spring_length = 4.5
 margin = 0.08

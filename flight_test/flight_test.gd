@@ -31,7 +31,7 @@ func _return_to_player() -> void:
 	if materialized_frame == null:
 		controls.text += "     E  Edit frame"
 	else:
-		controls.text += "     E  Board frame"
+		controls.text += "     E  Use helm"
 
 
 func _physics_process(_delta: float) -> void:
@@ -50,17 +50,21 @@ func _physics_process(_delta: float) -> void:
 	var end: Vector3 = origin - player.camera.global_basis.z * (INTERACTION_DISTANCE + 5.0)
 	var query := PhysicsRayQueryParameters3D.create(origin, end)
 	query.exclude = [player.get_rid()]
+	query.collide_with_areas = materialized_frame != null
+	query.collision_mask = 3 if materialized_frame != null else 1
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
 	if materialized_frame != null:
-		var can_board: bool = in_reach and hit.collider == materialized_frame
-		readout.text = "Aim at the frame to board"
+		var helm := hit.get("collider") as PlaceablePart
+		var can_board: bool = in_reach and helm != null and helm.get_parent() == materialized_frame and helm.steering_position != null
 		if can_board:
-			readout.text = "E  Board frame" if materialized_frame.has_meta("pilot_position") else "A finished deck is required to board"
-			if interaction_requested and materialized_frame.has_meta("pilot_position"):
-				_board_frame()
-		if not materialized_frame.is_piloted and not tool_hint.is_empty():
+			readout.text = "E  Use helm"
+			if interaction_requested:
+				_board_frame(helm)
+		elif not tool_hint.is_empty():
 			readout.text = tool_hint
+		else:
+			readout.text = "Fit a helm to a deck, then aim at it to steer"
 		interaction_requested = false
 		return
 	in_reach = in_reach and hit.collider == shipyard
@@ -124,17 +128,16 @@ func _materialize_frame() -> void:
 	editor.close(true)
 	building_frame = false
 	_return_to_player()
-	readout.text = "Frame created. Aim at it and press E to board."
+	readout.text = "Frame created. Fit a helm to a deck to steer."
 
 
-func _board_frame() -> void:
+func _board_frame(helm: PlaceablePart) -> void:
 	part_tools.set_active(false)
 	controls.offset_top = -46.0
 	controls.offset_bottom = -16.0
 	player.set_piloting(true)
 	player.reparent(materialized_frame, false)
-	player.position = materialized_frame.get_meta("pilot_position")
-	player.rotation = Vector3.ZERO
+	player.global_transform = helm.steering_position.global_transform
 	materialized_frame.begin_piloting()
 	materialized_frame.freeze = false
 	editor_camera.make_current()

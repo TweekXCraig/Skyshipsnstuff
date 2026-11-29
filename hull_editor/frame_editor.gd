@@ -299,6 +299,7 @@ func build_physical_frame() -> RigidBody3D:
 	visual.mesh = beams
 	frame.add_child(visual)
 	var bounds := beams.get_aabb()
+	frame.engine_reference_half_width = bounds.size.x * 0.5
 	frame.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
 	frame.center_of_mass = bounds.get_center()
 
@@ -320,7 +321,6 @@ func build_physical_frame() -> RigidBody3D:
 			await get_tree().process_frame
 	if beams.get_surface_count() > 1:
 		var decks: PackedVector3Array = beams.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
-		var highest := -INF
 		for index in range(0, decks.size(), 6):
 			var triangle := decks.slice(index, index + 3)
 			var fourth := decks[index + 5]
@@ -331,10 +331,6 @@ func build_physical_frame() -> RigidBody3D:
 			else:
 				_add_deck_collider(frame, triangle)
 				_add_deck_collider(frame, decks.slice(index + 3, index + 6))
-			var center := (triangle[0] + triangle[2]) * 0.5
-			if center.y > highest:
-				highest = center.y
-				frame.set_meta("pilot_position", center + Vector3.UP * 0.82)
 			if (index + 6) % 48 == 0:
 				await get_tree().process_frame
 	_add_exterior_envelope(frame)

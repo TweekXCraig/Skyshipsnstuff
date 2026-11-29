@@ -2,11 +2,14 @@ extends RigidBody3D
 
 ## Vertical control authority in newtons, in addition to the force needed to hover.
 @export_range(1.0, 500.0, 1.0, "or_greater", "suffix:N") var lift: float = 240.0
-## Forward engine force in newtons. Reverse uses half this force.
-@export_range(1.0, 500.0, 1.0, "or_greater", "suffix:N") var thrust: float = 160.0
 ## Horizontal velocity damping. Higher values slow the ship more quickly.
 @export_range(0.0, 5.0, 0.05, "or_greater", "suffix:/s") var damping: float = 0.8
 
+@export_group("Engine Trim")
+@export_range(0.0, 90.0, 0.5, "suffix:deg") var alignment_deadband := 10.0
+@export_range(0.0, 90.0, 0.5, "suffix:deg") var alignment_full_effect := 25.0
+@export_range(0.0, 1.0, 0.01) var yaw_deadband := 0.2
+@export_range(0.0, 1.0, 0.01) var yaw_full_effect := 0.5
 
 @export_group("Attitude")
 ## Maximum commanded nose-up or nose-down angle.
@@ -36,6 +39,7 @@ var moving_vertically := false
 var is_piloted := false
 var mouse_tilt := Vector2.ZERO
 var inherited_actions: Array[StringName] = []
+var engine_reference_half_width := 1.0
 
 
 func _ready() -> void:
@@ -81,9 +85,15 @@ func _physics_process(delta: float) -> void:
 	_stabilize(heading, steering)
 	mouse_tilt *= exp(-mouse_centering_speed * delta)
 
-	var drive_force := -global_basis.z * throttle * thrust
-	if throttle < 0.0:
-		drive_force *= 0.5
+	var drive_force := Vector3.ZERO
+	if throttle != 0.0:
+		var output := _engine_output()
+		var drive := throttle if throttle > 0.0 else throttle * 0.5
+		var local_force := Vector3(output.x, output.y, output.z)
+		drive_force = global_basis * local_force * drive
+		# Leave enough manual yaw authority to counter even a very asymmetric build.
+		var yaw_limit := yaw_speed * yaw_response * mass * 0.65
+		apply_torque(Vector3.UP * clampf(output.w * drive, -yaw_limit, yaw_limit))
 
 	var gravity := float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	var vertical_speed := clampf((hover_altitude - altitude) * 1.8, -DESCENT_SPEED, CLIMB_SPEED)
@@ -91,7 +101,7 @@ func _physics_process(delta: float) -> void:
 		vertical_speed = elevation * (CLIMB_SPEED if elevation > 0.0 else DESCENT_SPEED)
 
 	var correction := mass * VERTICAL_RESPONSE * (vertical_speed - linear_velocity.y)
-	if not moving_vertically and absf(drive_force.y) > absf(throttle * thrust) * 0.02:
+	if not moving_vertically and absf(drive_force.y) > drive_force.length() * 0.02:
 		# Let angled thrust change altitude and resume hover at the new height.
 		hover_altitude = altitude
 		correction = -linear_velocity.y * damping * mass
@@ -101,6 +111,32 @@ func _physics_process(delta: float) -> void:
 
 	var horizontal_velocity := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 	apply_central_force(drive_force - horizontal_velocity * damping * mass)
+
+
+## XYZ is full-throttle force in ship space. W is the trimmed yaw torque.
+func _engine_output() -> Vector4:
+	var force := Vector3.ZERO
+	var yaw := 0.0
+	var total_power := 0.0
+	for child in get_children():
+		var engine := child as EnginePart
+		if engine == null:
+			continue
+		var engine_force := -engine.basis.z.normalized() * engine.engine_power
+		force += engine_force
+		yaw += (engine.position - center_of_mass).cross(engine_force).y
+		total_power += engine.engine_power
+	if total_power <= 0.0:
+		return Vector4.ZERO
+
+	if not force.is_zero_approx():
+		var angle := rad_to_deg(Vector3.FORWARD.angle_to(force))
+		var alignment_blend := smoothstep(alignment_deadband, maxf(alignment_full_effect, alignment_deadband + 0.01), angle)
+		force.x *= alignment_blend
+		force.y *= alignment_blend
+	var reference_torque := total_power * maxf(engine_reference_half_width, 1.0)
+	var yaw_blend := smoothstep(yaw_deadband, maxf(yaw_full_effect, yaw_deadband + 0.001), absf(yaw) / reference_torque)
+	return Vector4(force.x, force.y, force.z, yaw * yaw_blend)
 
 
 func level_basis() -> Basis:

@@ -12,15 +12,19 @@ size = Vector3(0.65, 1.05, 0.55)
 [sub_resource type="BoxShape3D" id="Shape_helm"]
 size = Vector3(0.65, 1.05, 0.55)
 
-[node name="TestHelm" type="Area3D"]
+[node name="TestHelm" type="Area3D" node_paths=PackedStringArray("steering_position")]
 collision_layer = 2
 collision_mask = 0
 monitoring = false
 script = ExtResource("1_placeable")
 mount = 0
+steering_position = NodePath("SteeringPosition")
 
 [node name="Visual" type="MeshInstance3D" parent="."]
 mesh = SubResource("Mesh_helm")
 
 [node name="PickupShape" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_helm")
+
+[node name="SteeringPosition" type="Marker3D" parent="."]
+position = Vector3(0, 0.3, 0.85)

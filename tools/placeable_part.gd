@@ -4,12 +4,30 @@ extends Area3D
 enum Mount { UPRIGHT_DECK, SURFACE, EXTERIOR }
 
 const EXTERIOR_LAYER := 4
+const SOLID_LAYER := 8
 
 ## Local +Y points away from the mounting surface. Upright mounts use the ship's +Y.
 @export var mount: Mount = Mount.SURFACE
+## Optional seat used by parts that provide ship steering.
+@export var steering_position: Marker3D
 @export_range(0.0, 2.0, 0.005, "or_greater", "suffix:m") var mount_gap := 0.015
 
 @onready var visual: MeshInstance3D = $Visual
+@onready var pickup_shape: CollisionShape3D = $PickupShape
+var solid_body := AnimatableBody3D.new()
+
+
+func _ready() -> void:
+	# Keep physical collision separate from the pickup Area3D and the ship's hull shapes.
+	# Only character movement, camera and placement sweeps query this layer.
+	var collider := CollisionShape3D.new()
+	collider.shape = pickup_shape.shape
+	collider.transform = pickup_shape.transform
+	solid_body.sync_to_physics = false
+	solid_body.collision_layer = SOLID_LAYER
+	solid_body.collision_mask = 0
+	solid_body.add_child(collider)
+	add_child(solid_body)
 
 
 func accepts_hull_contact(ship: RigidBody3D, contact: Dictionary) -> bool:

@@ -12,6 +12,7 @@ const CARRY_HEIGHT := 0.45
 var selected := MOVE_TOOL
 var carried: PlaceablePart
 var click_requested := false
+var engine_rotation := 0.0
 var carry_shape := SphereShape3D.new()
 var preview_material := StandardMaterial3D.new()
 var preview := MeshInstance3D.new()
@@ -46,12 +47,16 @@ func set_active(active: bool) -> void:
 
 func cancel() -> void:
 	click_requested = false
+	engine_rotation = 0.0
 	carried = null
 	preview.hide()
 
 
 func handle_event(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if event.physical_keycode == KEY_R and carried is EnginePart:
+			engine_rotation = fposmod(engine_rotation + deg_to_rad(15.0), TAU)
+			return true
 		if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_4:
 			var new_slot := int(event.physical_keycode - KEY_1)
 			if new_slot != selected:
@@ -108,6 +113,8 @@ func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3
 			carried = hit.collider
 			carry_shape.radius = preview.mesh.get_aabb().size.length() * 0.5
 			return _update_carried_preview(camera, player, ship)
+		if hit.collider is EnginePart:
+			return "LMB  Pick up engine (%.0f N)" % hit.collider.engine_power
 		return "LMB  Pick up part"
 	return ""
 
@@ -115,14 +122,19 @@ func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3
 func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D) -> String:
 	var clicked := click_requested
 	click_requested = false
-	var origin := player.global_position + Vector3.UP * CARRY_HEIGHT
-	var motion := -camera.global_basis.z * CARRY_DISTANCE
+	var aim := -camera.global_basis.z.normalized()
+	var pivot := player.global_position + Vector3.UP * CARRY_HEIGHT
+	# Start on the crosshair ray at the player's depth, clear of the camera near plane.
+	var depth := (pivot - camera.global_position).dot(aim)
+	var origin := camera.global_position + aim * maxf(depth, camera.near + carry_shape.radius)
+	var motion := aim * CARRY_DISTANCE
 	var space := get_world_3d().direct_space_state
 	var sweep := PhysicsShapeQueryParameters3D.new()
 	sweep.shape = carry_shape
 	sweep.transform.origin = origin
-	sweep.collision_mask = SURFACE_LAYER
-	sweep.exclude = [player.get_rid()]
+	sweep.collision_mask = SURFACE_LAYER | PlaceablePart.SOLID_LAYER
+	# The original remains solid for the player while its own preview can pass it.
+	sweep.exclude = [player.get_rid(), carried.solid_body.get_rid()]
 
 	# Sweep the part's bounding sphere, like a spring arm, from the player toward the aim.
 	# Check the starting pose too, since a cast ignores shapes it already overlaps.
@@ -150,8 +162,25 @@ func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: 
 			can_place = carried.accepts_hull_contact(ship, contact)
 	preview.global_transform = Transform3D(camera.global_basis, origin + motion * distance)
 	if can_place:
-		var pose := carried.placement_pose(ship, contact.point, contact.normal, camera.global_basis)
+		var aim_basis := camera.global_basis
+		if carried is EnginePart:
+			var forward := (-ship.global_basis.z).slide(contact.normal)
+			if forward.length_squared() > 0.001:
+				aim_basis = Basis.looking_at(forward.normalized(), contact.normal)
+			aim_basis = aim_basis.rotated(contact.normal, engine_rotation)
+		var pose := carried.placement_pose(ship, contact.point, contact.normal, aim_basis)
 		preview.global_transform = pose
+		var overlap := PhysicsShapeQueryParameters3D.new()
+		overlap.shape = carried.pickup_shape.shape
+		overlap.transform = pose * carried.pickup_shape.transform
+		overlap.collision_mask = SURFACE_LAYER | PlaceablePart.SOLID_LAYER
+		# Hull contact is already validated. Check the actual final volume against nearby bodies.
+		overlap.exclude = [ship.get_rid(), carried.solid_body.get_rid()]
+		can_place = space.intersect_shape(overlap, 1).is_empty()
+		if not can_place:
+			preview_material.albedo_color = Color(1.0, 0.2, 0.2, 0.5)
+			preview.show()
+			return "Placement blocked     RMB  Cancel"
 		if clicked:
 			if carried.get_parent() != ship:
 				carried.reparent(ship)
@@ -161,6 +190,8 @@ func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: 
 
 	preview_material.albedo_color = Color(0.3, 1.0, 0.67, 0.5) if can_place else Color(1.0, 0.2, 0.2, 0.5)
 	preview.show()
+	if can_place and carried is EnginePart:
+		return "LMB  Attach engine     R  Rotate %d°     RMB  Cancel" % roundi(rad_to_deg(engine_rotation))
 	return "LMB  Attach part     RMB  Cancel" if can_place else "Aim at the ship     RMB  Cancel"
 
 

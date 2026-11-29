@@ -25,13 +25,13 @@ of horizontal and become solid decks. The frame and decks both have collision.
 
 ### Fly the finished frame
 
-After creating the frame, aim at one of its beams or decks and press **E**.
-The player snaps to the highest finished deck and the camera switches to a ship
-chase view. A frame needs at least one finished deck to board.
+After creating the frame, attach the blue helm to a deck with **Move / Place**.
+Aim at the fitted helm and press **E** to snap behind it and switch to the
+ship chase camera.
 
 Use **W/S** for thrust, **A/D** for yaw, the **mouse** for pitch and roll, and
-**Space/C** to climb or descend. The existing flight controller supplies hover,
-thrust and stabilization during this test. Press **E** again to leave the helm
+**Space/C** to climb or descend. The flight controller supplies hover and
+stabilization. Attached engines supply thrust. Press **E** again to leave the helm
 and return to floating controls.
 
 ### Move and place parts
@@ -40,8 +40,11 @@ Use **1-4** or the mouse wheel to select a tool while floating. **2** is
 **Move / Place**. Survey, Repair, and Salvage are placeholders. Aim at the
 orange test part on the launch platform and left-click to pick it up.
 The original stays visible at its current location while a translucent red
-preview follows your aim up to 4 m ahead. The preview retracts against solid
-obstacles and turns green when it contacts a ship. Left-click while green to
+preview follows the crosshair up to 4 m ahead. The preview retracts against
+solid obstacles and turns green when the mount is valid and clear. A placement
+that would overlap the player or another solid prop stays red and shows
+**Placement blocked**. The original stays solid and the preview is collision-free.
+Left-click while green to
 move the original onto the ship. Right-click, switching tools, or entering
 the editor or helm cancels the move.
 
@@ -55,7 +58,14 @@ The launch platform has three props for testing placement:
 
 Set **Mount** in the Inspector on a `PlaceablePart` to choose a mode.
 The exterior mount uses an invisible convex wrap around the frame.
-The helm and engine are placement props with no flight effects.
+Three purple engines are available, two rated at 100 N and one at 120 N.
+An engine preview aligns with the ship's forward direction where the mounting
+face allows it. Press **R** to rotate it in 15-degree steps before attachment.
+Compare a matched pair, a 100 N and 120 N pair, and one far-outboard engine.
+Mount pairs on opposite sides at the same distance from the ship's center.
+Hold **W** to compare straight flight and deliberate yaw pull. The Engine Trim
+Inspector group controls how much misalignment and yaw imbalance the controller
+filters out.
 
 ### Build and placement performance
 
@@ -66,15 +76,15 @@ Ship contact changes its tint while keeping the same material.
 
 ### Boarding regression check
 
-Create the default frame, attach the orange box, and wait at the yard
-before boarding with E. The ship should hold its spawn altitude until
+Create the default frame, attach the blue helm, and wait at the yard
+before using the helm with E. The ship should hold its spawn altitude until
 you command movement. The flight controller skips applying forces while
 the frame is frozen, and any flight keys held on boarding must be
 released before they control the ship.
 
 ### Character camera
 
-The third-person camera rides on a 4.5 m spring arm in
+The third-person camera rides on a 4.5 m spring arm offset 0.75 m to the right in
 `player/float_player.tscn`. The arm pulls in around solid beams and decks
 and extends again when clear. The capsule hides at close range to keep the
 view clear. The editor uses its own orbit camera and hands control back to
