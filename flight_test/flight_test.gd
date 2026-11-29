@@ -1,6 +1,7 @@
 extends Node3D
 
 const INTERACTION_DISTANCE := 12.0
+const RESPAWN_DROP_DISTANCE := 118.0
 const SAVE_PATH := "user://yard-layout.save"
 const SAVE_VERSION := 1
 const MaterialPickup := preload("res://player/material_pickup.gd")
@@ -60,7 +61,7 @@ func _update_character_controls() -> void:
 func _physics_process(_delta: float) -> void:
 	if editor.visible or building_frame or inventory_panel.visible:
 		return
-	if not player.free_float and player.global_position.y < player_spawn_pose.origin.y - 18.0:
+	if not player.free_float and player.global_position.y < player_spawn_pose.origin.y - RESPAWN_DROP_DISTANCE:
 		player.transform = player_spawn_pose
 		player.reset_motion()
 		part_tools.cancel()
@@ -184,6 +185,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			_update_character_controls()
 			return
 		if part_tools.handle_event(event):
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.free_float:
+			player.grapple_requested = true
 			return
 	if event.is_action_pressed("interact"):
 		interaction_requested = true

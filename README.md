@@ -82,6 +82,14 @@ character while walking, and jumps inherit the deck's velocity at takeoff.
 Landing clears residual vertical motion. The player collides with the deck
 without applying force to the ship or using any of its lift capacity.
 
+### Grappling hook
+
+In grounded character mode, aim at solid scenery or a ship within 50 m
+and **right-click** to attach or release. Hold **Shift** to reel in and **Ctrl** to pay out.
+Use **WASD** to steer a swing. Release to carry your momentum into a jump
+or landing. Two posts on the far-left side of the launch platform let
+you hook the farther post from the side and swing behind the nearer one.
+
 ### Move and place parts
 
 Use **1-4** or the mouse wheel to select a tool in character mode. **2** is
@@ -136,7 +144,7 @@ Use **WASD** to walk, **Space** to jump, and **C** to roll in your movement
 direction. Gravity defaults to 0.85g, with a short window to jump after
 leaving an edge and a short input buffer before landing. The controller
 accepts slopes up to 55 degrees and steps up ledges up to 0.42 m. Falling
-off the test platform returns you to the starting position.
+118 m below the starting position returns you to the launch platform.
 
 Press **F** in character mode to toggle free float. Use **WASD** to move,
 **Space** to rise, and **C** to descend. Press **F** again to return to

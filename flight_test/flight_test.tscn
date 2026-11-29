@@ -33,6 +33,12 @@ ambient_light_energy = 0.7
 [sub_resource type="BoxShape3D" id="Shape_deck"]
 size = Vector3(24, 1, 24)
 
+[sub_resource type="BoxShape3D" id="Shape_grapple_post"]
+size = Vector3(0.9, 7, 0.9)
+
+[sub_resource type="BoxMesh" id="Mesh_grapple_post"]
+size = Vector3(0.9, 7, 0.9)
+
 [sub_resource type="StandardMaterial3D" id="Material_Concrete"]
 albedo_color = Color(0.19, 0.25, 0.31, 1)
 
@@ -258,6 +264,24 @@ position = Vector3(3.35, 0.68, 6.65)
 script = ExtResource("8_material")
 item_id = "crystal"
 quantity = 8
+
+[node name="GrapplePost" type="StaticBody3D" parent="."]
+position = Vector3(-8, 4, -5)
+
+[node name="Collider" type="CollisionShape3D" parent="GrapplePost"]
+shape = SubResource("Shape_grapple_post")
+
+[node name="Visual" type="MeshInstance3D" parent="GrapplePost"]
+mesh = SubResource("Mesh_grapple_post")
+
+[node name="GrappleAnchor" type="StaticBody3D" parent="."]
+position = Vector3(-8, 4, -9)
+
+[node name="Collider" type="CollisionShape3D" parent="GrappleAnchor"]
+shape = SubResource("Shape_grapple_post")
+
+[node name="Visual" type="MeshInstance3D" parent="GrappleAnchor"]
+mesh = SubResource("Mesh_grapple_post")
 
 [node name="PartTools" type="Node3D" parent="." node_paths=PackedStringArray("toolbar")]
 script = ExtResource("4_tools")
