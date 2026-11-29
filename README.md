@@ -102,8 +102,14 @@ you hook the farther post from the side and swing behind the nearer one.
 Fly about 400 m straight ahead from the shipyard toward the **DELIVERY**
 marker. Use **E** to open the empty stationary chest and transfer any
 item from your inventory. The first successful deposit shows **SUCCESS**
-and spawns timber, iron ore, and sky crystal bundles in front of the chest.
-Rewards spawn once per run.
+and spawns Pine, usable Iron, and Sky Crystal bundles in front of the chest.
+Rewards spawn once per run. Bring Pine back to the launch platform and aim at
+the **CRAFTING BENCH** on the west side of the launch platform. Press **E** to see the storage box
+recipe and your Pine count. **Craft storage box** spends six Pine and spawns a
+3.6 kg box on the adjacent output pad. Clear the pad before crafting another.
+Press **I** or **Esc** to close the bench, then open the box with **E** or fit
+it to the ship with **Move / Place**. Crafted boxes have a 4 x 4 grid and are
+available during the current run. Yard Layout does not save crafted boxes yet.
 
 ### Move and place parts
 
@@ -193,3 +199,12 @@ create the frame. Check that the edited shape appears beside the yard and that
 the green faces become decks while steep bays stay open. Jump onto a
 deck to check its collision, then
 aim back at the cylinder and press E again to verify that the yard is locked.
+
+### Crafting data and save compatibility
+
+The item catalog assigns stable integer IDs and readable keys. Recipe slots
+accept a material category or a specific item. The preview totals requirements
+by ID and calculates output mass before the bench consumes any inventory.
+Yard Layout version 2 writes integer stack IDs. Version 1 layouts still load.
+Old Timber becomes Pine, old Sky Crystal keeps its identity, and old Iron Ore
+remains a legacy stack distinct from usable Iron.

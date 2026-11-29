@@ -2,12 +2,7 @@ extends RefCounted
 
 signal received_transfer
 
-const STACK_LIMIT := 50
-const ITEMS := {
-	"timber": {"name": "Timber", "color": Color("#e5b588"), "size": Vector2i(3, 1)},
-	"iron": {"name": "Iron ore", "color": Color("#b8cadb"), "size": Vector2i(2, 2)},
-	"crystal": {"name": "Sky crystal", "color": Color("#97e5cf"), "size": Vector2i(1, 2)},
-}
+const Catalog := preload("res://crafting/item_catalog.gd")
 
 # Store one record per stack. Its footprint determines every occupied cell.
 var stacks: Array[Dictionary] = []
@@ -26,11 +21,11 @@ func restored_copy(data: Variant) -> RefCounted:
 	for stack in data:
 		if not stack is Dictionary:
 			return null
-		var id: Variant = stack.get("id")
+		var id := Catalog.restored_id(stack.get("id"))
 		var count: Variant = stack.get("count")
 		var cell: Variant = stack.get("cell")
 		var rotated: Variant = stack.get("rotated")
-		if not id is String or not ITEMS.has(id) or not count is int or count < 1 or count > STACK_LIMIT:
+		if not count is int or count < 1 or count > Catalog.stack_limit(id):
 			return null
 		if not cell is Vector2i or not rotated is bool or not restored.fits(id, cell, rotated):
 			return null
@@ -38,8 +33,8 @@ func restored_copy(data: Variant) -> RefCounted:
 	return restored
 
 
-func footprint(id: String, rotated: bool) -> Vector2i:
-	var size: Vector2i = ITEMS[id].size
+func footprint(id: int, rotated: bool) -> Vector2i:
+	var size: Vector2i = Catalog.ITEMS[id].size
 	return Vector2i(size.y, size.x) if rotated else size
 
 
@@ -51,7 +46,7 @@ func stack_at(cell: Vector2i) -> int:
 	return -1
 
 
-func fits(id: String, cell: Vector2i, rotated: bool, ignore := -1) -> bool:
+func fits(id: int, cell: Vector2i, rotated: bool, ignore := -1) -> bool:
 	var area := Rect2i(cell, footprint(id, rotated))
 	var bounds := Rect2i(Vector2i.ZERO, grid_size)
 	if not bounds.has_point(cell) or not bounds.encloses(area):
@@ -64,13 +59,14 @@ func fits(id: String, cell: Vector2i, rotated: bool, ignore := -1) -> bool:
 
 
 ## Returns the accepted quantity, leaving any remainder with the caller.
-func add(id: String, quantity: int) -> int:
-	if not ITEMS.has(id) or quantity <= 0:
+func add(id: int, quantity: int) -> int:
+	var stack_limit := Catalog.stack_limit(id)
+	if stack_limit == 0 or quantity <= 0:
 		return 0
 	var remaining := quantity
 	for stack in stacks:
 		if stack.id == id:
-			var accepted := mini(remaining, STACK_LIMIT - int(stack.count))
+			var accepted := mini(remaining, stack_limit - int(stack.count))
 			stack.count += accepted
 			remaining -= accepted
 	for y in grid_size.y:
@@ -80,7 +76,7 @@ func add(id: String, quantity: int) -> int:
 			var cell := Vector2i(x, y)
 			for rotated in [false, true]:
 				if fits(id, cell, rotated):
-					var accepted := mini(remaining, STACK_LIMIT)
+					var accepted := mini(remaining, stack_limit)
 					stacks.append({"id": id, "count": accepted, "cell": cell, "rotated": rotated})
 					remaining -= accepted
 					break
@@ -96,7 +92,7 @@ func can_place_from(origin: RefCounted, source: int, cell: Vector2i, rotated: bo
 	var target := stack_at(cell)
 	var same_stack := origin == self and target == source
 	if target != -1 and not same_stack and stacks[target].id == stack.id:
-		return stacks[target].count < STACK_LIMIT
+		return stacks[target].count < Catalog.stack_limit(stack.id)
 	return fits(stack.id, cell, rotated, source if origin == self and quantity == stack.count else -1)
 
 
@@ -109,7 +105,7 @@ func place_from(origin: RefCounted, source: int, cell: Vector2i, rotated: bool, 
 	var same_stack := origin == self and target == source
 	var moved := quantity
 	if target != -1 and not same_stack and stacks[target].id == stack.id:
-		moved = mini(quantity, STACK_LIMIT - int(stacks[target].count))
+		moved = mini(quantity, Catalog.stack_limit(stack.id) - int(stacks[target].count))
 		stacks[target].count += moved
 	elif origin == self and quantity == stack.count:
 		stack.cell = cell
@@ -122,4 +118,29 @@ func place_from(origin: RefCounted, source: int, cell: Vector2i, rotated: bool, 
 		origin.stacks.remove_at(source)
 	if origin != self:
 		received_transfer.emit()
+	return true
+
+func count_item(id: int) -> int:
+	var total := 0
+	for stack in stacks:
+		if stack.id == id:
+			total += int(stack.count)
+	return total
+
+
+## Validate all costs before touching any stack.
+func consume(costs: Dictionary) -> bool:
+	for id in costs:
+		if not id is int or not costs[id] is int or costs[id] <= 0 or count_item(id) < costs[id]:
+			return false
+	var remaining := costs.duplicate()
+	for index in range(stacks.size() - 1, -1, -1):
+		var stack := stacks[index]
+		var used := mini(stack.count, remaining.get(stack.id, 0))
+		if used == 0:
+			continue
+		remaining[stack.id] -= used
+		stack.count -= used
+		if stack.count == 0:
+			stacks.remove_at(index)
 	return true

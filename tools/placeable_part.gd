@@ -15,7 +15,7 @@ const SOLID_LAYER := 8
 
 @onready var visual: MeshInstance3D = $Visual
 @onready var pickup_shape: CollisionShape3D = $PickupShape
-var solid_body := AnimatableBody3D.new()
+var solid_body: AnimatableBody3D
 
 
 func _ready() -> void:
@@ -24,6 +24,7 @@ func _ready() -> void:
 	var collider := CollisionShape3D.new()
 	collider.shape = pickup_shape.shape
 	collider.transform = pickup_shape.transform
+	solid_body = AnimatableBody3D.new()
 	solid_body.sync_to_physics = false
 	solid_body.collision_layer = SOLID_LAYER
 	solid_body.collision_mask = 0

@@ -1,9 +1,9 @@
 extends Area3D
 
-const InventorySlots := preload("res://player/inventory_slots.gd")
+const Catalog := preload("res://crafting/item_catalog.gd")
 const PICKUP_LAYER := 16
 
-@export var item_id := "timber"
+@export var item_id := Catalog.PINE
 @export var quantity := 12
 
 
@@ -11,7 +11,7 @@ func _ready() -> void:
 	collision_layer = PICKUP_LAYER
 	collision_mask = 0
 	monitoring = false
-	var item: Dictionary = InventorySlots.ITEMS[item_id]
+	var item: Dictionary = Catalog.ITEMS[item_id]
 	var box := BoxMesh.new()
 	box.size = Vector3(0.72, 0.36, 0.52)
 	var material := StandardMaterial3D.new()
@@ -28,7 +28,7 @@ func _ready() -> void:
 
 
 func item_name() -> String:
-	return InventorySlots.ITEMS[item_id].name
+	return Catalog.ITEMS[item_id].name
 
 
 func collect_into(inventory) -> String:

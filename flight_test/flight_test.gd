@@ -3,8 +3,10 @@ extends Node3D
 const INTERACTION_DISTANCE := 12.0
 const RESPAWN_DROP_DISTANCE := 118.0
 const SAVE_PATH := "user://yard-layout.save"
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
+const Catalog := preload("res://crafting/item_catalog.gd")
 const MaterialPickup := preload("res://player/material_pickup.gd")
+const CraftingBench := preload("res://crafting/crafting_bench.gd")
 const StorageBox := preload("res://tools/storage_box.gd")
 const CargoChest := preload("res://tools/cargo_chest.gd")
 var interaction_requested := false
@@ -42,7 +44,7 @@ func _ready() -> void:
 
 func _complete_delivery() -> void:
 	var rewards := $DeliveryPlatform/Rewards
-	var bundles := {"timber": 24, "iron": 16, "crystal": 8}
+	var bundles := {Catalog.PINE: 24, Catalog.IRON: 16, Catalog.SKY_CRYSTAL: 8}
 	var index := 0
 	for id in bundles:
 		var pickup := MaterialPickup.new()
@@ -76,7 +78,14 @@ func _update_character_controls() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if editor.visible or building_frame or inventory_panel.visible:
+	if inventory_panel.visible:
+		# Run the bench's output overlap query in the physics step.
+		if inventory_panel.craft_requested:
+			inventory_panel.craft_requested = false
+			inventory_panel.craft_feedback.text = $CraftingBench.craft(inventory_panel.inventory)
+			inventory_panel.refresh_crafting()
+		return
+	if editor.visible or building_frame:
 		return
 	if not player.free_float and player.global_position.y < player_spawn_pose.origin.y - RESPAWN_DROP_DISTANCE:
 		player.transform = player_spawn_pose
@@ -104,6 +113,12 @@ func _physics_process(_delta: float) -> void:
 	query.collision_mask = 3 | MaterialPickup.PICKUP_LAYER
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
+	if in_reach and hit.collider is CraftingBench:
+		readout.text = "E  Use crafting bench"
+		if interaction_requested:
+			_open_inventory(null, "Box", hit.collider.recipe_preview)
+		interaction_requested = false
+		return
 	if in_reach and hit.collider is StorageBox:
 		var caption := "Delivery chest" if hit.collider == $DeliveryPlatform/DeliveryChest else "Box"
 		readout.text = "E  Open " + caption.to_lower()
@@ -112,11 +127,11 @@ func _physics_process(_delta: float) -> void:
 		interaction_requested = false
 		return
 	if in_reach and hit.collider is CargoChest:
-		readout.text = "E  Open cargo chest"
+		readout.text = "E  Open " + hit.collider.caption.to_lower()
 		if not tool_hint.is_empty():
 			readout.text += "     " + tool_hint
 		if interaction_requested:
-			_open_inventory(hit.collider.inventory, "Cargo chest")
+			_open_inventory(hit.collider.inventory, hit.collider.caption)
 		interaction_requested = false
 		return
 	if in_reach and hit.collider is MaterialPickup:
@@ -230,7 +245,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.look_with_mouse(event.relative)
 
 
-func _open_inventory(storage: RefCounted = null, caption := "Box") -> void:
+func _open_inventory(storage: RefCounted = null, caption := "Box", preview: Dictionary = {}) -> void:
 	interaction_requested = false
 	save_notice_until = 0
 	player.reset_motion()
@@ -238,7 +253,10 @@ func _open_inventory(storage: RefCounted = null, caption := "Box") -> void:
 	part_tools.set_active(false)
 	reticle.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	inventory_panel.open(storage, caption)
+	if preview.is_empty():
+		inventory_panel.open(storage, caption)
+	else:
+		inventory_panel.open_crafting(preview)
 
 
 func _materialize_frame() -> void:
@@ -294,7 +312,7 @@ func _restore_layout() -> void:
 		return
 	var layout: Variant = file.get_var(false)
 	file.close()
-	if not layout is Dictionary or layout.get("version") != SAVE_VERSION or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
+	if not layout is Dictionary or layout.get("version") not in [1, SAVE_VERSION] or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
 		_show_save_notice("Yard Layout is damaged or uses an unsupported version")
 		return
 	var attachments: Dictionary = layout.attachments

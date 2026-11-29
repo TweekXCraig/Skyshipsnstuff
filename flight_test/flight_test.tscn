@@ -14,6 +14,8 @@
 [ext_resource type="PackedScene" path="res://tools/storage_box.tscn" id="10_storage"]
 [ext_resource type="PackedScene" path="res://tools/cargo_chest.tscn" id="11_chest"]
 
+[ext_resource type="PackedScene" path="res://crafting/crafting_bench.tscn" id="12_bench"]
+
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.15, 0.35, 0.54, 1)
 sky_horizon_color = Color(0.59, 0.76, 0.82, 1)
@@ -251,6 +253,9 @@ position = Vector3(-2.65, 0.9, 1.5)
 [node name="CargoChest" parent="." instance=ExtResource("11_chest")]
 position = Vector3(-1.9, 0.825, 4.6)
 
+[node name="CraftingBench" parent="." instance=ExtResource("12_bench")]
+position = Vector3(-6.5, 1, 9)
+
 [node name="FloatPlayer" parent="." instance=ExtResource("3_player")]
 position = Vector3(0, 1.1, 9)
 
@@ -278,13 +283,13 @@ quantity = 24
 [node name="IronPickup" type="Area3D" parent="."]
 position = Vector3(2.35, 0.68, 6.65)
 script = ExtResource("8_material")
-item_id = "iron"
+item_id = 2001
 quantity = 16
 
 [node name="CrystalPickup" type="Area3D" parent="."]
 position = Vector3(3.35, 0.68, 6.65)
 script = ExtResource("8_material")
-item_id = "crystal"
+item_id = 3000
 quantity = 8
 
 [node name="GrapplePost" type="StaticBody3D" parent="."]
