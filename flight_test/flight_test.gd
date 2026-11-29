@@ -30,12 +30,28 @@ var save_notice := ""
 
 
 func _ready() -> void:
+	# Each run rewards the first successful transfer into the delivery chest.
+	$DeliveryPlatform/DeliveryChest.inventory.received_transfer.connect(_complete_delivery, CONNECT_ONE_SHOT)
 	player_spawn_pose = player.transform
 	for child in get_children():
 		if child is PlaceablePart:
 			yard_parts[String(child.name)] = child
 			part_spawn_poses[child] = child.transform
 	_return_to_player()
+
+
+func _complete_delivery() -> void:
+	var rewards := $DeliveryPlatform/Rewards
+	var bundles := {"timber": 24, "iron": 16, "crystal": 8}
+	var index := 0
+	for id in bundles:
+		var pickup := MaterialPickup.new()
+		pickup.item_id = id
+		pickup.quantity = bundles[id]
+		pickup.position.x = (index - 1) * 1.15
+		rewards.add_child(pickup)
+		index += 1
+	$HUD/DeliverySuccess.show()
 
 
 func _return_to_player() -> void:
@@ -89,9 +105,10 @@ func _physics_process(_delta: float) -> void:
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
 	if in_reach and hit.collider is StorageBox:
-		readout.text = "E  Open storage box"
+		var caption := "Delivery chest" if hit.collider == $DeliveryPlatform/DeliveryChest else "Box"
+		readout.text = "E  Open " + caption.to_lower()
 		if interaction_requested:
-			_open_inventory(hit.collider.inventory)
+			_open_inventory(hit.collider.inventory, caption)
 		interaction_requested = false
 		return
 	if in_reach and hit.collider is CargoChest:

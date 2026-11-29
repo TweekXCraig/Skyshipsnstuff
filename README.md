@@ -97,6 +97,14 @@ Release with right-click to carry your momentum into a jump
 or landing. Two posts on the far-left side of the launch platform let
 you hook the farther post from the side and swing behind the nearer one.
 
+### First cargo route
+
+Fly about 400 m straight ahead from the shipyard toward the **DELIVERY**
+marker. Use **E** to open the empty stationary chest and transfer any
+item from your inventory. The first successful deposit shows **SUCCESS**
+and spawns timber, iron ore, and sky crystal bundles in front of the chest.
+Rewards spawn once per run.
+
 ### Move and place parts
 
 Use **1-4** or the mouse wheel to select a tool in character mode. **2** is

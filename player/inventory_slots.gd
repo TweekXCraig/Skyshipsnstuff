@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal received_transfer
+
 const STACK_LIMIT := 50
 const ITEMS := {
 	"timber": {"name": "Timber", "color": Color("#e5b588"), "size": Vector2i(3, 1)},
@@ -118,4 +120,6 @@ func place_from(origin: RefCounted, source: int, cell: Vector2i, rotated: bool, 
 	stack.count -= moved
 	if stack.count == 0:
 		origin.stacks.remove_at(source)
+	if origin != self:
+		received_transfer.emit()
 	return true

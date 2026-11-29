@@ -220,6 +220,28 @@ mesh = SubResource("Mesh_FarIsland3")
 position = Vector3(57, -14, -174)
 mesh = SubResource("Mesh_FarIsland4")
 
+[node name="DeliveryPlatform" type="StaticBody3D" parent="."]
+position = Vector3(5.5, 0, -400)
+
+[node name="Deck" type="MeshInstance3D" parent="DeliveryPlatform"]
+mesh = SubResource("Mesh_LaunchDeckTop")
+
+[node name="Collider" type="CollisionShape3D" parent="DeliveryPlatform"]
+shape = SubResource("Shape_deck")
+
+[node name="ApproachMarker" type="Label3D" parent="DeliveryPlatform"]
+position = Vector3(0, 5, 0)
+billboard = 1
+pixel_size = 0.12
+font_size = 44
+text = "DELIVERY"
+
+[node name="DeliveryChest" parent="DeliveryPlatform" instance=ExtResource("10_storage")]
+position = Vector3(0, 0.9, 0)
+
+[node name="Rewards" type="Node3D" parent="DeliveryPlatform"]
+position = Vector3(0, 0.68, 1.75)
+
 [node name="Shipyard" parent="." instance=ExtResource("2_yard")]
 position = Vector3(0, 1.4, 2)
 
@@ -374,3 +396,18 @@ alignment = 1
 [node name="Inventory" type="Control" parent="HUD"]
 visible = false
 script = ExtResource("9_inventory")
+
+[node name="DeliverySuccess" type="Label" parent="HUD"]
+visible = false
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -110.0
+offset_top = 24.0
+offset_right = 110.0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.63, 0.94, 0.77, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.12, 0.1, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 32
+text = "SUCCESS"
+horizontal_alignment = 1
