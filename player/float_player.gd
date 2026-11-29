@@ -24,6 +24,8 @@ var recovery_left := 0.0
 var roll_direction := Vector3.ZERO
 var free_float := false
 var airborne_drift := Vector3.ZERO
+var just_dismounted := false
+var float_drift := Vector3.ZERO
 var grapple := Grapple.new()
 var grapple_requested := false
 
@@ -70,11 +72,14 @@ func _physics_process(delta: float) -> void:
 			grapple.toggle(self, camera)
 	if free_float:
 		var elevation := Input.get_axis("descend", "climb")
-		velocity = (global_basis * Vector3(move.x, elevation, move.y)).limit_length() * FLOAT_SPEED
+		velocity = (global_basis * Vector3(move.x, elevation, move.y)).limit_length() * FLOAT_SPEED + float_drift
+		float_drift = float_drift.move_toward(Vector3.ZERO, 8.0 * delta)
 		move_and_slide()
 		return
 	var direction := global_basis * Vector3(move.x, 0.0, move.y)
-	var grounded := is_on_floor()
+	# Floor contact can still reflect the last tick before boarding.
+	var grounded := is_on_floor() and not just_dismounted
+	just_dismounted = false
 	var jump_pressed := Input.is_action_just_pressed("climb")
 	if jump_pressed and not grounded and _boost_from_grapple():
 		move_and_slide()
@@ -174,11 +179,20 @@ func toggle_free_float() -> void:
 	reset_motion()
 
 
+func inherit_helm_velocity(world_velocity: Vector3) -> void:
+	velocity = world_velocity
+	airborne_drift = Vector3(world_velocity.x, 0.0, world_velocity.z)
+	float_drift = world_velocity if free_float else Vector3.ZERO
+	just_dismounted = true
+
+
 func reset_motion() -> void:
 	grapple_requested = false
 	grapple.release()
 	velocity = Vector3.ZERO
 	airborne_drift = Vector3.ZERO
+	float_drift = Vector3.ZERO
+	just_dismounted = false
 	ground_grace = 0.0
 	jump_buffer = 0.0
 	roll_left = 0.0

@@ -77,7 +77,8 @@ platform. Loose props return to their starting positions.
 
 ### Move aboard a flying ship
 
-Leave the helm with **E** while the ship is moving. The deck carries the
+Leave the helm with **E** to inherit the ship's velocity at the helm,
+including climb, descent, and turning motion. The deck carries the
 character while walking, and jumps inherit the deck's velocity at takeoff.
 Landing clears residual vertical motion. The player collides with the deck
 without applying force to the ship or using any of its lift capacity.

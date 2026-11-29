@@ -368,10 +368,14 @@ func _board_frame(helm: PlaceablePart) -> void:
 func _leave_frame() -> void:
 	active_helm = null
 	var exit_point: Vector3 = player.global_position + Vector3.UP * 0.9
+	var center: Vector3 = materialized_frame.to_global(materialized_frame.center_of_mass)
+	# Turning adds tangential velocity at the helm relative to the ship's center.
+	var exit_velocity: Vector3 = materialized_frame.linear_velocity + materialized_frame.angular_velocity.cross(player.global_position - center)
 	player.reparent(self)
 	player.global_position = exit_point
 	player.global_rotation = Vector3(0.0, materialized_frame.global_rotation.y, 0.0)
 	player.set_piloting(false)
+	player.inherit_helm_velocity(exit_velocity)
 	materialized_frame.is_piloted = false
 	_return_to_player()
 
