@@ -1,51 +1,97 @@
 extends MeshInstance3D
+## Holographic, mirrored frame editor for the shipyard.
+##
+## DATA MODEL
+##   stations[i][j] is the STARBOARD vertex (x > 0) at length station i, height level j.
+##   The port vertex is never stored: _point() flips the sign of x when drawing, so every
+##   edit is automatically mirrored and the frame can never become asymmetric.
+##   Bays   = gaps between consecutive stations  (stations.size() - 1)
+##   Tiers  = gaps between consecutive levels    (stations[0].size() - 1)
+##
+## LIFECYCLE (driven by flight_test.gd)
+##   open(camera)  -> snapshot the draft, show the hologram, take over the editor camera.
+##   handle_event  -> forwarded input: select, drag arrows, add/remove bays, undo, orbit.
+##   close(keep)   -> keep the draft (Enter) or restore the snapshot (Esc).
+##   build_physical_frame() -> turn the current draft into a collidable rigid body.
+##
+## RENDERING
+##   The whole hologram is rebuilt into one ImmediateMesh by _redraw() after every edit.
+##   _redraw() also rebuilds `handles`, the list of clickable points that _pick() searches.
 
-# Each row is a longitudinal station. Each entry is a starboard vertex at a deck boundary.
-const HullGeometry = preload("res://hull_editor/hull_geometry.gd")
-const MAX_BAYS := 6
-const MAX_TIERS := 4
-const WIDTH := 4.0
-const HEIGHT := 6.5
-const LENGTH := 10.0
-const GAP := 0.35
-const STEP := 1.25
-const EDGE_THICKNESS := 0.025
-const MATERIALIZED_SCALE := 2.0
+const SKYSHIP_SCENE := preload("res://skyship/skyship.tscn")
+const START_STATIONS_Z := [-3.6, 0.0, 3.25]
+const START_SECTIONS := [Vector2(0.75, 0.65), Vector2(1.35, 1.25), Vector2(1.2, 1.1)]
+
+# --- Size limits (metres, local space, origin on the pedestal top) ---
+const MAX_BAYS := 6        # length-wise sections
+const MAX_TIERS := 4       # vertical sections
+const WIDTH := 4.0         # yard half-width: max |x| of any vertex
+const HEIGHT := 6.5        # yard height: max y
+const LENGTH := 10.0       # yard half-length: max |z|
+const GAP := 0.35          # min |x| of a vertex and min spacing between neighbouring stations/levels
+const STEP := 1.25         # distance a new bay or tier is extruded
+
+# --- Visual sizes ---
+const EDGE_THICKNESS := 0.025                # hologram beam cross-section
+const MATERIALIZED_SCALE := 2.0              # real frame is the draft scaled by this
 const MATERIALIZED_BEAM_THICKNESS := 0.12
-const POINT_THICKNESS := 0.075
-const ADD_THICKNESS := 0.09
-const HORIZONTAL_FACE_TOLERANCE := 5.0
+const BEAM_VERTEX_COUNT := 36 # Four side quads and two end caps.    # real frame beam cross-section
+const POINT_THICKNESS := 0.075               # vertex grip cross-section
+const ADD_THICKNESS := 0.09                  # orange add-handle cross-section
+const HORIZONTAL_FACE_TOLERANCE := 5.0       # degrees from level at which a face becomes a deck
+
+# --- Colors ---
 const GRID_COLOR := Color(0.15, 0.95, 1.0)
 const POINT_COLOR := Color(0.85, 1.0, 1.0)
 const ADD_COLOR := Color(1.0, 0.63, 0.2)
 const SELECTED_COLOR := Color(1.0, 0.91, 0.42)
+
+# --- Translation gizmo: one arrow per local axis (red = width, green = height, blue = length) ---
 const GIZMO_LENGTH := 1.25
 const GIZMO_AXES := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
 const GIZMO_COLORS := [Color(1.0, 0.28, 0.36), Color(0.55, 0.95, 0.25), Color(0.34, 0.65, 1.0)]
 
+# The editable draft. Array of stations, each an Array[Vector3] of starboard vertices.
 var stations: Array = []
+# Undo stack: each entry is a deep copy of `stations` from before one edit or drag.
 var history: Array = []
+# Copy of `stations` taken in open(); restored when the session is cancelled.
 var snapshot: Array = []
+# Clickable targets, rebuilt by _redraw(). Each is a Dictionary:
+#   {kind: "point", i, j, side, pos}  - a vertex grip
+#   {kind: "bay", front: bool, pos}   - orange end handle (add/remove a bay)
+#   {kind: "tier", pos}               - orange top handle (add/remove a tier)
 var handles: Array[Dictionary] = []
+# Local axis currently being dragged (one of GIZMO_AXES).
 var axis := Vector3.RIGHT
+# Vertex handle that currently shows the gizmo; empty when nothing is selected.
 var selected: Dictionary = {}
+# Copy of `selected` while an arrow drag is in progress; empty otherwise.
 var grabbed: Dictionary = {}
+# Drag state: cursor position and vertex position (local, port-mirrored) at the press.
 var drag_start := Vector2.ZERO
 var initial := Vector3.ZERO
+# `stations` as it was at the press, pushed to `history` on release if the drag changed anything.
 var drag_snapshot: Array = []
+# Orbit camera: angle around the frame, angle above the horizon, and distance from the focus.
 var yaw := 0.8
 var elevation := 0.38
 var distance := 15.0
+# Status text shown in the HUD. A "Yard boundary..." message also draws the yard box.
 var message := ""
 var camera: Camera3D
+# Unshaded vertex-colored material for beams, handles and gizmo.
 var ink := StandardMaterial3D.new()
+# Translucent green material for deck candidate faces.
 var face_tint := StandardMaterial3D.new()
 
 
 func _ready() -> void:
-	for index in range(3):
-		var section: Vector2 = HullGeometry.DEFAULT_SECTIONS[index]
-		var z: float = HullGeometry.SECTION_Z[index]
+	# Starting frame: three stations (two bays), one tier. Each station stores the keel
+	# vertex at y = 0 and the deck vertex at the section's depth, using the hull prototype's sizes.
+	for index in range(START_SECTIONS.size()):
+		var section: Vector2 = START_SECTIONS[index]
+		var z: float = START_STATIONS_Z[index]
 		stations.append([Vector3(section.x * 0.65, 0, z), Vector3(section.x, section.y, z)])
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.vertex_color_use_as_albedo = true
@@ -58,6 +104,7 @@ func _ready() -> void:
 	hide()
 
 
+## Start an editing session using `view` as the orbit camera.
 func open(view: Camera3D) -> void:
 	camera = view
 	snapshot = stations.duplicate(true)
@@ -68,6 +115,7 @@ func open(view: Camera3D) -> void:
 	_update_camera()
 
 
+## End the session. keep = true commits the draft; false restores the entry snapshot.
 func close(keep: bool) -> void:
 	if not keep:
 		stations = snapshot.duplicate(true)
@@ -76,6 +124,7 @@ func close(keep: bool) -> void:
 	hide()
 
 
+# Place the camera on a sphere around the frame (yaw/elevation/distance) and look at it.
 func _update_camera() -> void:
 	var focus := global_position + Vector3.UP * 1.5
 	var direction := Vector3(sin(yaw) * cos(elevation), sin(elevation), cos(yaw) * cos(elevation))
@@ -83,12 +132,17 @@ func _update_camera() -> void:
 	camera.look_at(focus)
 
 
+# HUD readout: current/max bays and tiers plus the latest warning.
 func status() -> String:
 	return "%d/%d bays    %d/%d tiers    %s" % [
 		stations.size() - 1, MAX_BAYS, stations[0].size() - 1, MAX_TIERS, message]
 
 
 # Draw solid beams so thickness is visible from any orbit angle.
+# Emits a square-section prism from a to b (4 side quads + 2 end caps) as triangles.
+# `across` and `up` are two perpendicular vectors that span the cross-section. The reference
+# axis switches when the beam is nearly vertical so the cross product never degenerates.
+# Note: a zero-length segment would normalize to NaN, so callers must not pass a == b.
 func _line(mesh_builder: ImmediateMesh, a: Vector3, b: Vector3, color: Color, thickness := EDGE_THICKNESS) -> void:
 	var direction := (b - a).normalized()
 	var reference := Vector3.RIGHT if absf(direction.dot(Vector3.UP)) > 0.95 else Vector3.UP
@@ -106,12 +160,15 @@ func _line(mesh_builder: ImmediateMesh, a: Vector3, b: Vector3, color: Color, th
 			mesh_builder.surface_add_vertex(end + corners[i])
 
 
+# Local position of a vertex. side = +1 is starboard (as stored), -1 is the mirrored port copy.
 func _point(i: int, j: int, side: int) -> Vector3:
 	var point: Vector3 = stations[i][j]
 	point.x *= side
 	return point
 
 
+# Register a clickable handle (stored in `handles` for picking) and draw it as a 3-axis cross.
+# `data` must contain "kind"; its "pos" is filled in here.
 func _handle(lines: ImmediateMesh, pos: Vector3, data: Dictionary, color: Color) -> void:
 	data.pos = pos
 	handles.append(data)
@@ -122,10 +179,14 @@ func _handle(lines: ImmediateMesh, pos: Vector3, data: Dictionary, color: Color)
 		_line(lines, pos - dir * half_size, pos + dir * half_size, color, thickness)
 
 
+# Rebuild the entire hologram and the handle list. Called after every state change.
+# Surface 0 (ink): yard box (only after a boundary warning), frame beams, vertex grips,
+# add handles and the gizmo. Surface 1 (face_tint): translucent deck faces.
 func _redraw() -> void:
 	handles.clear()
 	var lines := ImmediateMesh.new()
 	lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES, ink)
+	# Flash the yard envelope as an orange box right after a rejected edit.
 	if message.begins_with("Yard boundary") or message == "Outside yard boundary":
 		var corner := Vector3(-WIDTH, 0, -LENGTH)
 		for x in [0.0, 2.0 * WIDTH]:
@@ -139,11 +200,13 @@ func _redraw() -> void:
 					if z == 0:
 						_line(lines, edge, edge + Vector3.BACK * 2.0 * LENGTH, ADD_COLOR)
 	_draw_frame(lines, EDGE_THICKNESS, true)
+	# Bay handles sit 0.5 m beyond the centre of the first and last station (front = bow).
 	for i in [0, stations.size()-1]:
 		var direction := -1 if i == 0 else 1
 		var end := _point(i, 0, 1)
 		end.x = 0
 		_handle(lines, end + Vector3.BACK * direction * 0.5, {"kind":"bay","front":i == 0}, ADD_COLOR)
+	# Tier handle floats 0.5 m above the centreline of the top level at the middle station.
 	var top := _point(stations.size()/2, stations[0].size()-1, 1)
 	top.x = 0
 	_handle(lines, top + Vector3.UP * 0.5, {"kind":"tier"}, ADD_COLOR)
@@ -155,6 +218,8 @@ func _redraw() -> void:
 
 
 # Preview and construction share the same deck triangles and angle cutoff.
+# Every quad between two neighbouring stations on one level is a deck candidate.
+# `frame_scale` lets build_physical_frame() reuse this at 2x size.
 func _draw_deck_surface(target: ImmediateMesh, material: Material, frame_scale := 1.0) -> void:
 	var vertices := PackedVector3Array()
 	for station in range(stations.size() - 1):
@@ -188,6 +253,9 @@ func _append_horizontal_face(vertices: PackedVector3Array, a: Vector3, b: Vector
 		vertices.append_array([a, b, c, a, c, d])
 
 
+# Draw the wireframe: a cross beam per (station, level) from port to starboard, plus
+# longitudinal and vertical beams on each side. With show_handles it also registers a
+# grip per vertex (gold when selected). Used for both the hologram and the real frame.
 func _draw_frame(lines: ImmediateMesh, thickness: float, show_handles: bool, frame_scale := 1.0) -> void:
 	for i in range(stations.size()):
 		for j in range(stations[i].size()):
@@ -204,7 +272,10 @@ func _draw_frame(lines: ImmediateMesh, thickness: float, show_handles: bool, fra
 				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, SELECTED_COLOR if active else POINT_COLOR)
 
 
-func build_physical_frame() -> StaticBody3D:
+## Build the solid frame from the current draft: wooden beams and decks at 2x scale in one
+## mesh, with a two-sided trimesh collider so the player can stand on decks and not clip beams.
+## The caller adds the returned body to the scene.
+func build_physical_frame() -> RigidBody3D:
 	var surface := StandardMaterial3D.new()
 	surface.albedo_color = Color(0.55, 0.36, 0.2)
 	surface.roughness = 0.8
@@ -220,19 +291,52 @@ func build_physical_frame() -> StaticBody3D:
 	decking.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_draw_deck_surface(beams, decking, MATERIALIZED_SCALE)
 
-	var frame := StaticBody3D.new()
+	# Attach the generated hull to the flight controller.
+	var frame = SKYSHIP_SCENE.instantiate()
 	frame.name = "MaterializedFrame"
+	frame.freeze = true
+
 	var visual := MeshInstance3D.new()
 	visual.mesh = beams
 	frame.add_child(visual)
-	var collider := CollisionShape3D.new()
-	var shape := beams.create_trimesh_shape()
-	shape.backface_collision = true
-	collider.shape = shape
-	frame.add_child(collider)
+	var bounds := beams.get_aabb()
+	frame.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	frame.center_of_mass = bounds.get_center()
+
+	# Moving bodies need convex shapes. Keep the spaces between beams and decks open.
+	var beam_vertices: PackedVector3Array = beams.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	for index in range(0, beam_vertices.size(), BEAM_VERTEX_COUNT):
+		_add_frame_collider(frame, beam_vertices.slice(index, index + BEAM_VERTEX_COUNT))
+	if beams.get_surface_count() > 1:
+		var decks: PackedVector3Array = beams.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
+		var highest := -INF
+		for index in range(0, decks.size(), 3):
+			var triangle := decks.slice(index, index + 3)
+			var prism := triangle.duplicate()
+			for vertex in triangle:
+				prism.append(vertex + Vector3.DOWN * 0.05)
+			_add_frame_collider(frame, prism)
+			# Every six vertices form one deck quad. Its shared diagonal lies on the deck.
+			if index % 6 == 0:
+				var center := (triangle[0] + triangle[2]) * 0.5
+				if center.y > highest:
+					highest = center.y
+					frame.set_meta("pilot_position", center + Vector3.UP * 0.82)
 	return frame
 
 
+func _add_frame_collider(frame: RigidBody3D, points: PackedVector3Array) -> void:
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	frame.add_child(collider)
+
+
+## Add or remove one outer bay (tier = false) or the top tier (tier = true).
+## `front` picks which end of the frame for bays. Adds duplicate the outermost station or
+## level and offset it by STEP. A change that fails _valid() is rolled back; a successful
+## one is pushed on the undo stack.
 func resize_frame(tier: bool, front: bool, add: bool) -> void:
 	var count: int = stations[0].size()-1 if tier else stations.size()-1
 	var limit := MAX_TIERS if tier else MAX_BAYS
@@ -263,6 +367,7 @@ func resize_frame(tier: bool, front: bool, add: bool) -> void:
 	_redraw()
 
 
+# True when every vertex is inside the yard envelope and neighbours keep their spacing.
 func _valid() -> bool:
 	for i in range(stations.size()):
 		for j in range(stations[i].size()):
@@ -281,6 +386,8 @@ func _valid() -> bool:
 	return true
 
 
+# Find the handle nearest the cursor in screen space (within 15 px). Ties go to the one
+# closer to the camera. Returns {} if nothing is close enough.
 func _pick(mouse: Vector2) -> Dictionary:
 	var nearest := 15.0
 	var result := {}
@@ -298,6 +405,7 @@ func _pick(mouse: Vector2) -> Dictionary:
 	return result
 
 
+# Draw the three arrows (shaft + four-sided cone tip) at the selected vertex.
 func _draw_gizmo(mesh_builder: ImmediateMesh) -> void:
 	var origin := _point(selected.i, selected.j, selected.side)
 	for i in range(GIZMO_AXES.size()):
@@ -317,15 +425,21 @@ func _draw_gizmo(mesh_builder: ImmediateMesh) -> void:
 			mesh_builder.surface_add_vertex(corners[(j + 1) % corners.size()])
 
 
-func _pick_axis(mouse: Vector2) -> Vector3:
+# Which gizmo arrow, if any, is under the cursor? Compares the cursor with each arrow's
+# projected 2D segment (within 12 px). Returns Vector3.ZERO for none. Ignores clicks right
+# on the vertex and arrows that point almost straight at the camera (under 4 px long).
+#
+# Returns {"axis": Vector3, "pixels": float}; pixels is the cursor's distance to the arrow,
+# so the caller can compare it with the distance to a handle (see handle_event).
+func _pick_axis(mouse: Vector2) -> Dictionary:
+	var result := {"axis": Vector3.ZERO, "pixels": INF}
 	if selected.is_empty():
-		return Vector3.ZERO
+		return result
 	var origin := _point(selected.i, selected.j, selected.side)
 	var start := camera.unproject_position(to_global(origin))
 	if start.distance_to(mouse) < 12.0:
-		return Vector3.ZERO
+		return result
 	var nearest := 12.0
-	var result := Vector3.ZERO
 	for direction: Vector3 in GIZMO_AXES:
 		var end := camera.unproject_position(to_global(origin + direction * GIZMO_LENGTH))
 		if start.distance_squared_to(end) < 16.0:
@@ -334,10 +448,18 @@ func _pick_axis(mouse: Vector2) -> Vector3:
 		var pixels := closest.distance_to(mouse)
 		if pixels < nearest:
 			nearest = pixels
-			result = direction
+			result = {"axis": direction, "pixels": pixels}
 	return result
 
 
+# Move the grabbed vertex along `axis` following the cursor.
+# 1. Project one unit of the axis onto the screen to get its on-screen direction.
+# 2. Dot the cursor travel since the press with that direction -> distance in local units.
+# 3. Apply it to the vertex's position at the press (`initial`), not the current one, so the
+#    result depends only on where the cursor is and does not accumulate error.
+# If the new shape is invalid, the vertex is clamped to the farthest valid offset: every rule
+# in _valid() is a linear limit on this one vertex, so the valid offsets form an interval that
+# contains 0 (the position at the press). A bisection between 0 and the requested offset finds its edge.
 func _drag(mouse: Vector2) -> void:
 	var world := to_global(initial)
 	var direction := global_basis * axis
@@ -347,44 +469,87 @@ func _drag(mouse: Vector2) -> void:
 		return
 	# Project the cursor displacement onto the chosen local axis.
 	var offset := (mouse - drag_start).dot(screen_axis) / screen_axis.length_squared()
-	var proposed := initial + axis * offset
-	proposed.x *= int(grabbed.side)
 	var previous: Vector3 = stations[grabbed.i][grabbed.j]
-	stations[grabbed.i][grabbed.j] = proposed
-	if not _valid():
-		stations[grabbed.i][grabbed.j] = previous
+	if _place_dragged(offset):
+		message = ""
+	else:
+		var valid_offset := 0.0
+		var invalid_offset := offset
+		for _step in range(14):
+			var middle := (valid_offset + invalid_offset) * 0.5
+			if _place_dragged(middle):
+				valid_offset = middle
+			else:
+				invalid_offset = middle
+		# Settle on the last valid offset; fall back to the old position if even that fails.
+		if not _place_dragged(valid_offset):
+			stations[grabbed.i][grabbed.j] = previous
 		message = "Yard boundary or minimum spacing reached"
-		_redraw()
-		return
-	message = ""
 	_redraw()
 
 
+# Put the grabbed vertex at `offset` along `axis` from where the drag began; true if the
+# frame is still valid. The vertex is left at that position either way.
+func _place_dragged(offset: float) -> bool:
+	var proposed := initial + axis * offset
+	# `initial` came from _point(), which is mirrored for the port side; flip back to the
+	# stored starboard coordinate.
+	proposed.x *= int(grabbed.side)
+	stations[grabbed.i][grabbed.j] = proposed
+	return _valid()
+
+
+# Finish the current arrow drag, recording one undo step if it changed the frame.
+func _end_drag() -> void:
+	if not grabbed.is_empty() and stations != drag_snapshot:
+		history.append(drag_snapshot)
+	grabbed = {}
+
+
+# A mouse release can be lost when the window loses focus mid-drag; end the drag then.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_end_drag()
+
+
+## Entry point for input while the editor is open (called by flight_test.gd).
+## Left press: an arrow nearer the cursor than any handle starts a drag; otherwise pick a handle -
+## a vertex becomes selected, an orange handle adds a bay/tier (Shift removes), empty space deselects.
+## Left release: commit the drag to the undo stack if it changed anything.
+## Motion: drag, or orbit while the right button is held. Wheel: zoom. Ctrl+Z: undo.
 func handle_event(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				axis = _pick_axis(event.position)
-				if axis != Vector3.ZERO:
+				var handle := _pick(event.position)
+				# An arrow starts a drag only if it is nearer the cursor than any handle, so
+				# a vertex or orange handle lying on an arrow can still be clicked.
+				var arrow := _pick_axis(event.position)
+				var handle_pixels := INF
+				if not handle.is_empty():
+					handle_pixels = camera.unproject_position(to_global(handle.pos)).distance_to(event.position)
+				if arrow.axis != Vector3.ZERO and arrow.pixels < handle_pixels:
+					axis = arrow.axis
 					grabbed = selected.duplicate()
 					drag_start = event.position
 					initial = _point(grabbed.i, grabbed.j, grabbed.side)
 					drag_snapshot = stations.duplicate(true)
 					return
-				var handle := _pick(event.position)
+				# Only vertex grips stay selected; add handles act immediately.
 				selected = handle.duplicate() if handle.get("kind") == "point" else {}
 				if not handle.is_empty() and selected.is_empty():
 					resize_frame(handle.kind == "tier", handle.get("front", false), not event.shift_pressed)
 				_redraw()
 			else:
-				if not grabbed.is_empty() and stations != drag_snapshot:
-					history.append(drag_snapshot)
-				grabbed = {}
+				_end_drag()
 		elif grabbed.is_empty() and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			distance = clampf(distance + (-1.0 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0), 6.0, 34.0)
 			_update_camera()
 	elif event is InputEventMouseMotion:
-		if not grabbed.is_empty():
+		if not grabbed.is_empty() and not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+			# The release was missed (e.g. alt-tab); treat this motion as the release.
+			_end_drag()
+		elif not grabbed.is_empty():
 			_drag(event.position)
 		elif event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			yaw -= event.relative.x * 0.01

@@ -5,6 +5,9 @@
 
 [ext_resource type="PackedScene" path="res://player/float_player.tscn" id="3_player"]
 
+[ext_resource type="Script" path="res://tools/part_tools.gd" id="4_tools"]
+[ext_resource type="PackedScene" path="res://tools/test_part.tscn" id="5_part"]
+
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.15, 0.35, 0.54, 1)
 sky_horizon_color = Color(0.59, 0.76, 0.82, 1)
@@ -34,12 +37,6 @@ albedo_color = Color(0.15, 0.21, 0.29, 1)
 albedo_color = Color(0.3, 0.64, 0.68, 1)
 emission_enabled = true
 emission = Color(0.3, 0.64, 0.68, 1)
-emission_energy_multiplier = 0.3
-
-[sub_resource type="StandardMaterial3D" id="Material_Amber"]
-albedo_color = Color(0.96, 0.52, 0.19, 1)
-emission_enabled = true
-emission = Color(0.96, 0.52, 0.19, 1)
 emission_energy_multiplier = 0.3
 
 [sub_resource type="BoxMesh" id="Mesh_LaunchDeckTop"]
@@ -102,66 +99,6 @@ size = Vector3(1.9, 0.025, 0.22)
 material = SubResource("Material_Ice")
 size = Vector3(0.22, 0.025, 1.9)
 
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckTop"]
-material = SubResource("Material_Concrete")
-size = Vector3(24, 1, 24)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckFoundation"]
-material = SubResource("Material_Rock")
-size = Vector3(18, 2.2, 18)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckKeel"]
-material = SubResource("Material_Rock")
-size = Vector3(10, 3, 11)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckNorthStripe"]
-material = SubResource("Material_Amber")
-size = Vector3(20.8, 0.025, 0.25)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckSouthStripe"]
-material = SubResource("Material_Amber")
-size = Vector3(20.8, 0.025, 0.25)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckWestStripe"]
-material = SubResource("Material_Amber")
-size = Vector3(0.25, 0.025, 20.8)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckEastStripe"]
-material = SubResource("Material_Amber")
-size = Vector3(0.25, 0.025, 20.8)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark1A"]
-material = SubResource("Material_Amber")
-size = Vector3(1.9, 0.025, 0.22)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark1B"]
-material = SubResource("Material_Amber")
-size = Vector3(0.22, 0.025, 1.9)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark2A"]
-material = SubResource("Material_Amber")
-size = Vector3(1.9, 0.025, 0.22)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark2B"]
-material = SubResource("Material_Amber")
-size = Vector3(0.22, 0.025, 1.9)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark3A"]
-material = SubResource("Material_Amber")
-size = Vector3(1.9, 0.025, 0.22)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark3B"]
-material = SubResource("Material_Amber")
-size = Vector3(0.22, 0.025, 1.9)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark4A"]
-material = SubResource("Material_Amber")
-size = Vector3(1.9, 0.025, 0.22)
-
-[sub_resource type="BoxMesh" id="Mesh_ArrivalDeckMark4B"]
-material = SubResource("Material_Amber")
-size = Vector3(0.22, 0.025, 1.9)
-
 [sub_resource type="BoxMesh" id="Mesh_FarIsland1"]
 material = SubResource("Material_Rock")
 size = Vector3(22, 6, 15)
@@ -192,13 +129,7 @@ shadow_enabled = true
 
 [node name="LaunchDeck" type="StaticBody3D" parent="."]
 
-[node name="TouchdownSurface" type="CollisionShape3D" parent="LaunchDeck"]
-shape = SubResource("Shape_deck")
-
-[node name="ArrivalDeck" type="StaticBody3D" parent="."]
-position = Vector3(0, 0, -66)
-
-[node name="TouchdownSurface" type="CollisionShape3D" parent="ArrivalDeck"]
+[node name="PlatformCollision" type="CollisionShape3D" parent="LaunchDeck"]
 shape = SubResource("Shape_deck")
 
 [node name="LaunchDeckTop" type="MeshInstance3D" parent="LaunchDeck"]
@@ -261,66 +192,6 @@ mesh = SubResource("Mesh_LaunchDeckMark4A")
 position = Vector3(7, 0.515, 5.1)
 mesh = SubResource("Mesh_LaunchDeckMark4B")
 
-[node name="ArrivalDeckTop" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(0, 0, 0)
-mesh = SubResource("Mesh_ArrivalDeckTop")
-
-[node name="ArrivalDeckFoundation" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(0, -1.55, 0)
-mesh = SubResource("Mesh_ArrivalDeckFoundation")
-
-[node name="ArrivalDeckKeel" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(0, -3.23, 0)
-mesh = SubResource("Mesh_ArrivalDeckKeel")
-
-[node name="ArrivalDeckNorthStripe" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(0, 0.515, -10.9)
-mesh = SubResource("Mesh_ArrivalDeckNorthStripe")
-
-[node name="ArrivalDeckSouthStripe" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(0, 0.515, 10.9)
-mesh = SubResource("Mesh_ArrivalDeckSouthStripe")
-
-[node name="ArrivalDeckWestStripe" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(-10.9, 0.515, 0)
-mesh = SubResource("Mesh_ArrivalDeckWestStripe")
-
-[node name="ArrivalDeckEastStripe" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(10.9, 0.515, 0)
-mesh = SubResource("Mesh_ArrivalDeckEastStripe")
-
-[node name="ArrivalDeckMark1A" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(-6.1, 0.515, -6)
-mesh = SubResource("Mesh_ArrivalDeckMark1A")
-
-[node name="ArrivalDeckMark1B" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(-7, 0.515, -5.1)
-mesh = SubResource("Mesh_ArrivalDeckMark1B")
-
-[node name="ArrivalDeckMark2A" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(6.1, 0.515, -6)
-mesh = SubResource("Mesh_ArrivalDeckMark2A")
-
-[node name="ArrivalDeckMark2B" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(7, 0.515, -5.1)
-mesh = SubResource("Mesh_ArrivalDeckMark2B")
-
-[node name="ArrivalDeckMark3A" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(-6.1, 0.515, 6)
-mesh = SubResource("Mesh_ArrivalDeckMark3A")
-
-[node name="ArrivalDeckMark3B" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(-7, 0.515, 5.1)
-mesh = SubResource("Mesh_ArrivalDeckMark3B")
-
-[node name="ArrivalDeckMark4A" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(6.1, 0.515, 6)
-mesh = SubResource("Mesh_ArrivalDeckMark4A")
-
-[node name="ArrivalDeckMark4B" type="MeshInstance3D" parent="ArrivalDeck"]
-position = Vector3(7, 0.515, 5.1)
-mesh = SubResource("Mesh_ArrivalDeckMark4B")
-
 [node name="FarIsland1" type="MeshInstance3D" parent="."]
 position = Vector3(-46, -14, -58)
 mesh = SubResource("Mesh_FarIsland1")
@@ -343,6 +214,13 @@ position = Vector3(0, 1.4, 2)
 [node name="FloatPlayer" parent="." instance=ExtResource("3_player")]
 position = Vector3(0, 1.1, 9)
 
+[node name="TestPart" parent="." instance=ExtResource("5_part")]
+position = Vector3(2.8, 0.775, 5.3)
+
+[node name="PartTools" type="Node3D" parent="." node_paths=PackedStringArray("toolbar")]
+script = ExtResource("4_tools")
+toolbar = NodePath("../HUD/Toolbar")
+
 [node name="EditorCamera" type="Camera3D" parent="."]
 fov = 65.0
 
@@ -355,7 +233,7 @@ theme_override_colors/font_shadow_color = Color(0.04, 0.08, 0.13, 1)
 theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 22
-text = "LANDED"
+text = "Aim at the shipyard to edit the frame"
 
 [node name="Controls" type="Label" parent="HUD"]
 anchor_top = 1.0
@@ -399,3 +277,16 @@ theme_override_constants/shadow_offset_x = 2
 theme_override_constants/shadow_offset_y = 2
 theme_override_font_sizes/font_size = 18
 horizontal_alignment = 2
+
+[node name="Toolbar" type="HBoxContainer" parent="HUD"]
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -235.0
+offset_right = 235.0
+offset_top = -65.0
+offset_bottom = -21.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+alignment = 1
