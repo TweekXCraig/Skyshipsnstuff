@@ -1,25 +1,26 @@
-﻿extends Node3D
+extends Node3D
 
 const TOOL_NAMES := ["Survey", "Move / Place", "Repair", "Salvage"]
 const MOVE_TOOL := 1
 const PART_LAYER := 2
 const SURFACE_LAYER := 1
 const SURFACE_GAP := 0.015
-const PLACEMENT_CHECK_INTERVAL_MS := 50
+const CARRY_DISTANCE := 4.0
+const CARRY_HEIGHT := 0.45
 
 @export var toolbar: HBoxContainer
 var selected := MOVE_TOOL
-var carried: Area3D
+var carried: PlaceablePart
 var click_requested := false
-var next_placement_check_ms := 0
+var carry_shape := SphereShape3D.new()
+var preview_material := StandardMaterial3D.new()
 var preview := MeshInstance3D.new()
 
 
 func _ready() -> void:
-	var material := StandardMaterial3D.new()
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(0.3, 1.0, 0.67, 0.5)
-	preview.material_override = material
+	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	preview.material_override = preview_material
 	preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(preview)
 	preview.hide()
@@ -45,9 +46,6 @@ func set_active(active: bool) -> void:
 
 func cancel() -> void:
 	click_requested = false
-	next_placement_check_ms = 0
-	if is_instance_valid(carried):
-		carried.get_node("Visual").show()
 	carried = null
 	preview.hide()
 
@@ -90,54 +88,89 @@ func _update_toolbar() -> void:
 func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D, reach: float) -> String:
 	if selected != MOVE_TOOL:
 		return "%s · Placeholder" % TOOL_NAMES[selected]
-	var carrying := is_instance_valid(carried)
-	if carrying:
-		var now := Time.get_ticks_msec()
-		# Reuse the preview between checks. A click always checks the current aim.
-		if not click_requested and now < next_placement_check_ms:
-			return "LMB  Attach part     RMB  Cancel" if preview.visible else "Aim at the ship     RMB  Cancel"
-		next_placement_check_ms = now + PLACEMENT_CHECK_INTERVAL_MS
-	var mask := SURFACE_LAYER if carrying else SURFACE_LAYER | PART_LAYER
+	if is_instance_valid(carried):
+		return _update_carried_preview(camera, player, ship)
 	var origin := camera.global_position
 	var end := origin - camera.global_basis.z * (reach + 5.0)
-	var query := PhysicsRayQueryParameters3D.create(origin, end, mask, [player.get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(origin, end, SURFACE_LAYER | PART_LAYER, [player.get_rid()])
 	query.collide_with_areas = true
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= reach
 	var clicked := click_requested
 	click_requested = false
 
-	if is_instance_valid(carried):
-		var can_place: bool = in_reach and ship != null and hit.collider == ship
-		preview.visible = can_place
-		if not can_place:
-			return "Carrying part. Aim at the ship · RMB to cancel"
-		preview.global_transform = _placement_pose(hit, camera)
-		if clicked:
-			carried.reparent(ship)
-			carried.global_transform = preview.global_transform
-			cancel()
-			return "Part attached"
-		return "LMB  Attach part     RMB  Cancel"
-
-	if in_reach and hit.collider is Area3D and hit.collider.is_in_group("ship_parts"):
-		var visual: MeshInstance3D = hit.collider.get_node("Visual")
+	if in_reach and hit.collider is PlaceablePart:
+		var visual: MeshInstance3D = hit.collider.visual
 		# Prepare the preview while aiming so pickup usually only toggles visibility.
 		if preview.mesh != visual.mesh:
 			preview.mesh = visual.mesh
 		if clicked:
 			carried = hit.collider
-			visual.hide()
-			return "Carrying part. Aim at the ship · RMB to cancel"
+			carry_shape.radius = preview.mesh.get_aabb().size.length() * 0.5
+			return _update_carried_preview(camera, player, ship)
 		return "LMB  Pick up part"
 	return ""
 
 
-func _placement_pose(hit: Dictionary, camera: Camera3D) -> Transform3D:
-	var normal: Vector3 = hit.normal
-	var forward := (-camera.global_basis.z).slide(normal)
-	if forward.length_squared() < 0.001:
-		forward = camera.global_basis.y.slide(normal)
-	var rotation := Basis.looking_at(forward, normal)
-	var depth := -preview.mesh.get_aabb().position.y
-	return Transform3D(rotation, hit.position + normal * (depth + SURFACE_GAP))
+func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D) -> String:
+	var clicked := click_requested
+	click_requested = false
+	var origin := player.global_position + Vector3.UP * CARRY_HEIGHT
+	var motion := -camera.global_basis.z * CARRY_DISTANCE
+	var space := get_world_3d().direct_space_state
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	sweep.shape = carry_shape
+	sweep.transform.origin = origin
+	sweep.collision_mask = SURFACE_LAYER
+	sweep.exclude = [player.get_rid()]
+
+	# Sweep the part's bounding sphere, like a spring arm, from the player toward the aim.
+	# Check the starting pose too, since a cast ignores shapes it already overlaps.
+	var contact := space.get_rest_info(sweep)
+	var distance := 0.0
+	if contact.is_empty():
+		sweep.motion = motion
+		var travel := space.cast_motion(sweep)
+		distance = travel[0]
+		if travel[1] < 1.0:
+			sweep.motion = Vector3.ZERO
+			sweep.transform.origin = origin + motion * travel[1] + motion.normalized() * SURFACE_GAP
+			contact = space.get_rest_info(sweep)
+
+	var can_place := false
+	if ship != null:
+		if carried.mount == PlaceablePart.Mount.EXTERIOR:
+			var outside := _exterior_contact(space, ship, origin, motion)
+			# A solid obstacle in front of the envelope blocks attachment.
+			if not outside.is_empty() and (contact.is_empty() or contact.rid == ship.get_rid() or
+					(outside.point - origin).dot(motion) <= (contact.point - origin).dot(motion)):
+				contact = outside
+				can_place = true
+		else:
+			can_place = carried.accepts_hull_contact(ship, contact)
+	preview.global_transform = Transform3D(camera.global_basis, origin + motion * distance)
+	if can_place:
+		var pose := carried.placement_pose(ship, contact.point, contact.normal, camera.global_basis)
+		preview.global_transform = pose
+		if clicked:
+			if carried.get_parent() != ship:
+				carried.reparent(ship)
+			carried.global_transform = pose
+			cancel()
+			return "Part attached"
+
+	preview_material.albedo_color = Color(0.3, 1.0, 0.67, 0.5) if can_place else Color(1.0, 0.2, 0.2, 0.5)
+	preview.show()
+	return "LMB  Attach part     RMB  Cancel" if can_place else "Aim at the ship     RMB  Cancel"
+
+
+func _exterior_contact(space: PhysicsDirectSpaceState3D, ship: RigidBody3D, origin: Vector3, motion: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + motion, PlaceablePart.EXTERIOR_LAYER)
+	query.collide_with_bodies = false
+	query.collide_with_areas = true
+	query.hit_from_inside = true
+	var hit := space.intersect_ray(query)
+	# A ray starting inside the solid envelope reports a zero normal.
+	if hit.is_empty() or hit.collider.get_parent() != ship or hit.normal == Vector3.ZERO:
+		return {}
+	return {"point": hit.position, "normal": hit.normal}

@@ -1,0 +1,31 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/placeable_part.gd" id="1_placeable"]
+
+[sub_resource type="StandardMaterial3D" id="Material_engine"]
+albedo_color = Color(0.68, 0.31, 0.82, 1)
+metallic = 0.4
+
+[sub_resource type="CylinderMesh" id="Mesh_engine"]
+material = SubResource("Material_engine")
+top_radius = 0.28
+bottom_radius = 0.48
+height = 0.8
+radial_segments = 12
+
+[sub_resource type="CylinderShape3D" id="Shape_engine"]
+radius = 0.48
+height = 0.8
+
+[node name="TestEngine" type="Area3D"]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_placeable")
+mount = 2
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+mesh = SubResource("Mesh_engine")
+
+[node name="PickupShape" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_engine")

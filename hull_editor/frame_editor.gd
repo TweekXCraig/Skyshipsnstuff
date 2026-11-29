@@ -337,7 +337,27 @@ func build_physical_frame() -> RigidBody3D:
 				frame.set_meta("pilot_position", center + Vector3.UP * 0.82)
 			if (index + 6) % 48 == 0:
 				await get_tree().process_frame
+	_add_exterior_envelope(frame)
 	return frame
+
+
+func _add_exterior_envelope(frame: RigidBody3D) -> void:
+	# The convex wrap bridges frame openings and is queried only by exterior mounts.
+	var points := PackedVector3Array()
+	for station in range(stations.size()):
+		for level in range(stations[station].size()):
+			for side in [-1, 1]:
+				points.append(_point(station, level, side) * MATERIALIZED_SCALE)
+	var envelope := Area3D.new()
+	envelope.collision_layer = PlaceablePart.EXTERIOR_LAYER
+	envelope.collision_mask = 0
+	envelope.monitoring = false
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = points
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	envelope.add_child(collider)
+	frame.add_child(envelope)
 
 
 func _add_deck_collider(frame: RigidBody3D, surface: PackedVector3Array) -> void:
@@ -348,6 +368,7 @@ func _add_deck_collider(frame: RigidBody3D, surface: PackedVector3Array) -> void
 	shape.points = points
 	var collider := CollisionShape3D.new()
 	collider.shape = shape
+	collider.set_meta("deck_surface", true)
 	frame.add_child(collider)
 
 

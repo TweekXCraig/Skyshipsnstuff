@@ -1,5 +1,7 @@
 [gd_scene format=3]
 
+[ext_resource type="Script" path="res://tools/placeable_part.gd" id="1_placeable"]
+
 [sub_resource type="StandardMaterial3D" id="Material_part"]
 albedo_color = Color(0.78, 0.42, 0.16, 1)
 metallic = 0.3
@@ -15,6 +17,7 @@ size = Vector3(0.85, 0.55, 1.1)
 collision_layer = 2
 collision_mask = 0
 monitoring = false
+script = ExtResource("1_placeable")
 
 [node name="Visual" type="MeshInstance3D" parent="."]
 mesh = SubResource("Mesh_part")

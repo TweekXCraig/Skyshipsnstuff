@@ -7,6 +7,8 @@
 
 [ext_resource type="Script" path="res://tools/part_tools.gd" id="4_tools"]
 [ext_resource type="PackedScene" path="res://tools/test_part.tscn" id="5_part"]
+[ext_resource type="PackedScene" path="res://tools/test_helm.tscn" id="6_helm"]
+[ext_resource type="PackedScene" path="res://tools/test_engine.tscn" id="7_engine"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Sky_material"]
 sky_top_color = Color(0.15, 0.35, 0.54, 1)
@@ -216,6 +218,12 @@ position = Vector3(0, 1.1, 9)
 
 [node name="TestPart" parent="." instance=ExtResource("5_part")]
 position = Vector3(2.8, 0.775, 5.3)
+
+[node name="TestHelm" parent="." instance=ExtResource("6_helm")]
+position = Vector3(-2.8, 1.025, 5.3)
+
+[node name="TestEngine" parent="." instance=ExtResource("7_engine")]
+position = Vector3(-4.2, 0.9, 5.3)
 
 [node name="PartTools" type="Node3D" parent="." node_paths=PackedStringArray("toolbar")]
 script = ExtResource("4_tools")

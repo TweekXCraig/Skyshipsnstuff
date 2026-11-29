@@ -38,24 +38,31 @@ and return to floating controls.
 
 Use **1-4** or the mouse wheel to select a tool while floating. **2** is
 **Move / Place**. Survey, Repair, and Salvage are placeholders. Aim at the
-orange test part on the launch platform and left-click to pick it up. Once
-you have created a frame, aim at a beam or deck to see a green placement
-preview. Left-click again to attach the part. The part follows the ship and
-can be picked up again. Right-click cancels and restores its previous
-placement. Switching tools or entering the editor or helm also cancels.
+orange test part on the launch platform and left-click to pick it up.
+The original stays visible at its current location while a translucent red
+preview follows your aim up to 4 m ahead. The preview retracts against solid
+obstacles and turns green when it contacts a ship. Left-click while green to
+move the original onto the ship. Right-click, switching tools, or entering
+the editor or helm cancels the move.
+
+The launch platform has three props for testing placement:
+
+| Prop | Mount mode | Playtest |
+| --- | --- | --- |
+| Orange box | Surface | Attach to a beam or deck and check that the box follows the surface angle. |
+| Blue helm | Upright Deck | Check that the preview stays red at a beam and turns green on top of a deck. |
+| Purple engine | Exterior | Approach from outside and aim through an open bay. The preview can turn green across the gap. |
+
+Set **Mount** in the Inspector on a `PlaceablePart` to choose a mode.
+The exterior mount uses an invisible convex wrap around the frame.
+The helm and engine are placement props with no flight effects.
 
 ### Build and placement performance
 
 Materialization builds colliders in batches across frames. Beams use box
 colliders, and planar deck quads share one collider across both triangles.
-While carrying a part, the tool checks placement at most 20 times per
-second. An attach click always checks the current aim.
-
-A first-hover hitch has been reported when the placement preview appears
-over the ship. To isolate it, launch a fresh rendered session and compare
-the first valid hover with the preview visible and with only its drawing
-disabled. Keep the placement raycast active in both runs. First-use
-rendering work is a candidate and still needs verification.
+The placement preview uses one translucent material from pickup onward.
+Ship contact changes its tint while keeping the same material.
 
 ### Boarding regression check
 
