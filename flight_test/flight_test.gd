@@ -8,6 +8,7 @@ const MaterialPickup := preload("res://player/material_pickup.gd")
 const StorageBox := preload("res://tools/storage_box.gd")
 const CargoChest := preload("res://tools/cargo_chest.gd")
 var interaction_requested := false
+var grapple_assist_requested := false
 var building_frame := false
 var materialized_frame
 var active_helm: PlaceablePart
@@ -70,7 +71,12 @@ func _physics_process(_delta: float) -> void:
 			_leave_frame()
 		interaction_requested = false
 		return
+	var was_carrying := is_instance_valid(part_tools.carried)
 	var tool_hint: String = part_tools.update_target(player.camera, player, materialized_frame, INTERACTION_DISTANCE)
+	if grapple_assist_requested:
+		grapple_assist_requested = false
+		if not player.free_float and not was_carrying and not is_instance_valid(part_tools.carried):
+			player.grapple.try_attach(player, player.camera, true)
 	if is_instance_valid(part_tools.carried) and not interaction_requested:
 		readout.text = tool_hint
 		return
@@ -180,6 +186,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			editor.handle_event(event)
 		return
 	if materialized_frame == null or not materialized_frame.is_piloted:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.free_float:
+			grapple_assist_requested = true
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F:
 			player.toggle_free_float()
 			_update_character_controls()

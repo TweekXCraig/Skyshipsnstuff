@@ -86,7 +86,13 @@ without applying force to the ship or using any of its lift capacity.
 
 In grounded character mode, aim at solid scenery or a ship within 50 m
 and **right-click** to attach or release. Hold **Shift** to reel in and **Ctrl** to pay out.
-Use **WASD** to steer a swing. Release to carry your momentum into a jump
+If the crosshair misses, the grapple checks within 2 degrees of it.
+Left-click can also trigger the near-miss assist when the placement tool
+has no part to pick up or place.
+Use **WASD** to steer a swing. Press **Space** while airborne and attached
+to release and boost. The launch direction blends 50% toward the active
+rope pivot, 30% along your current travel direction, and 20% upward.
+Release with right-click to carry your momentum into a jump
 or landing. Two posts on the far-left side of the launch platform let
 you hook the farther post from the side and swing behind the nearer one.
 

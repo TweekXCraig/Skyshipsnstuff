@@ -14,6 +14,7 @@ const Grapple := preload("res://player/grapple.gd")
 @export var roll_speed := 10.0
 @export var roll_duration := 0.35
 @export var roll_recovery := 0.25
+@export var grapple_boost_speed := 13.0
 
 var look_pitch := 0.0
 var ground_grace := 0.0
@@ -74,11 +75,15 @@ func _physics_process(delta: float) -> void:
 		return
 	var direction := global_basis * Vector3(move.x, 0.0, move.y)
 	var grounded := is_on_floor()
+	var jump_pressed := Input.is_action_just_pressed("climb")
+	if jump_pressed and not grounded and _boost_from_grapple():
+		move_and_slide()
+		return
 	var platform_velocity := get_platform_velocity() if grounded else Vector3.ZERO
 	platform_velocity.y = 0.0
 	# Keep a brief jump window on either side of landing or leaving a ledge.
 	ground_grace = coyote_time if grounded else maxf(0.0, ground_grace - delta)
-	jump_buffer = jump_buffer_time if Input.is_action_just_pressed("climb") else maxf(0.0, jump_buffer - delta)
+	jump_buffer = jump_buffer_time if jump_pressed else maxf(0.0, jump_buffer - delta)
 	recovery_left = maxf(0.0, recovery_left - delta)
 	if grounded and recovery_left == 0.0 and Input.is_action_just_pressed("descend"):
 		roll_direction = direction.normalized() if not direction.is_zero_approx() else -global_basis.z
@@ -121,6 +126,20 @@ func _physics_process(delta: float) -> void:
 		roll_left = maxf(0.0, roll_left - delta)
 		var roll_axis := global_basis.inverse() * Vector3.UP.cross(roll_direction)
 		$Capsule.basis = Basis(roll_axis.normalized(), TAU * (1.0 - roll_left / roll_duration))
+
+
+func _boost_from_grapple() -> bool:
+	var direction := grapple.swing_direction(global_position)
+	if direction.is_zero_approx():
+		return false
+	var launch_direction := direction * 0.5 + velocity.normalized() * 0.3 + Vector3.UP * 0.2
+	grapple.release()
+	# Normalize the blend so swing direction does not change the launch speed.
+	velocity = (direction if launch_direction.is_zero_approx() else launch_direction.normalized()) * grapple_boost_speed
+	airborne_drift = Vector3(velocity.x, 0.0, velocity.z)
+	ground_grace = 0.0
+	jump_buffer = 0.0
+	return true
 
 
 func _try_step(motion: Vector3) -> void:

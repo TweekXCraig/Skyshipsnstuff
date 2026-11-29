@@ -5,6 +5,7 @@ const MIN_RADIUS := 0.85
 const CLEARANCE := 0.09
 const MAX_CONTACTS := 8
 const REEL_IN_DRAG := 1.6
+const AIM_ASSIST_ANGLES := [1.0, 2.0]
 
 var points: Array[Dictionary] = []
 var rope_length := 0.0
@@ -31,17 +32,52 @@ func toggle(player: CharacterBody3D, camera: Camera3D) -> void:
 	if not points.is_empty():
 		release()
 		return
-	var aim := -camera.global_basis.z
-	var hit := _ray(camera.global_position, camera.global_position + aim * (RANGE + 5.0), player)
-	if hit.is_empty() or player.global_position.distance_to(hit.position) > RANGE:
+	try_attach(player, camera)
+
+
+func try_attach(player: CharacterBody3D, camera: Camera3D, near_miss_only := false) -> void:
+	if not points.is_empty():
 		return
 	var end := player.global_position
-	var anchor: Vector3 = hit.position + hit.normal * CLEARANCE
-	if not _ray(end, anchor, player).is_empty():
+	var origin := camera.global_position
+	var aim := -camera.global_basis.z.normalized()
+	var ray_length := RANGE + origin.distance_to(end)
+	var hit := _ray(origin, origin + aim * ray_length, player)
+	var anchor: Variant = null
+	if hit.is_empty():
+		anchor = _nearby_anchor(player, camera, aim, ray_length)
+	elif not near_miss_only:
+		anchor = _valid_anchor(player, hit)
+	if anchor == null:
 		return
-	points.append(_body_point(hit.collider, anchor))
-	rope_length = maxf(MIN_RADIUS, end.distance_to(anchor))
+	points.append(_body_point(anchor.body, anchor.position))
+	rope_length = clampf(end.distance_to(anchor.position), MIN_RADIUS, RANGE)
 	previous_end = end
+
+
+func _nearby_anchor(player: CharacterBody3D, camera: Camera3D, aim: Vector3, ray_length: float) -> Variant:
+	# Sample two narrow rings only when the crosshair ray misses.
+	var origin := camera.global_position
+	for angle in AIM_ASSIST_ANGLES:
+		var spread := tan(deg_to_rad(angle))
+		for sample in 8:
+			var azimuth := TAU * sample / 8.0
+			var radial := camera.global_basis.x * cos(azimuth) + camera.global_basis.y * sin(azimuth)
+			var direction := (aim + radial * spread).normalized()
+			var hit := _ray(origin, origin + direction * ray_length, player)
+			var anchor: Variant = _valid_anchor(player, hit)
+			if anchor != null:
+				return anchor
+	return null
+
+
+func _valid_anchor(player: CharacterBody3D, hit: Dictionary) -> Variant:
+	if hit.is_empty() or player.global_position.distance_to(hit.position) > RANGE:
+		return null
+	var position: Vector3 = hit.position + hit.normal * CLEARANCE
+	if not _ray(player.global_position, position, player).is_empty():
+		return null
+	return {"body": hit.collider, "position": position}
 
 
 func constrain(player: CharacterBody3D, delta: float) -> void:
