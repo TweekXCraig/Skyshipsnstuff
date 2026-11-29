@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 const MOUSE_SENSITIVITY := 0.003
 const FLOAT_SPEED := 8.0
+const COLLISION_LAYER := 32
 
 @export_range(0.1, 2.0, 0.01) var gravity_scale := 0.85
 @export var move_speed := 6.0
@@ -20,6 +21,7 @@ var roll_left := 0.0
 var recovery_left := 0.0
 var roll_direction := Vector3.ZERO
 var free_float := false
+var airborne_drift := Vector3.ZERO
 
 @onready var camera_arm: SpringArm3D = $CameraArm
 @onready var camera: Camera3D = $CameraArm/CharacterCamera
@@ -51,6 +53,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var direction := global_basis * Vector3(move.x, 0.0, move.y)
 	var grounded := is_on_floor()
+	var platform_velocity := get_platform_velocity() if grounded else Vector3.ZERO
+	platform_velocity.y = 0.0
 	# Keep a brief jump window on either side of landing or leaving a ledge.
 	ground_grace = coyote_time if grounded else maxf(0.0, ground_grace - delta)
 	jump_buffer = jump_buffer_time if Input.is_action_just_pressed("climb") else maxf(0.0, jump_buffer - delta)
@@ -64,9 +68,13 @@ func _physics_process(delta: float) -> void:
 	if roll_left > 0.0:
 		horizontal = roll_direction * roll_speed
 	else:
-		horizontal = horizontal.move_toward(direction * move_speed, (30.0 if grounded else 8.0) * delta)
+		horizontal = horizontal.move_toward(direction * move_speed + airborne_drift, (30.0 if grounded else 8.0) * delta)
 	velocity.x = horizontal.x
 	velocity.z = horizontal.z
+	# Platform motion is applied by move_and_slide. Start grounded ticks without
+	# residual vertical velocity from landing or sliding along an angled deck.
+	if grounded:
+		velocity.y = 0.0
 	velocity.y -= get_gravity().length() * gravity_scale * delta
 	if jump_buffer > 0.0 and ground_grace > 0.0 and roll_left <= 0.0:
 		velocity.y = jump_speed
@@ -75,6 +83,15 @@ func _physics_process(delta: float) -> void:
 	elif grounded:
 		_try_step(horizontal * delta)
 	move_and_slide()
+	# Godot adds platform velocity on departure. Keep it in the air-control target
+	# so releasing movement keys doesn't brake the jump against the moving deck.
+	if grounded and not is_on_floor():
+		airborne_drift = platform_velocity
+	elif is_on_floor():
+		if not grounded:
+			velocity -= airborne_drift
+			airborne_drift = Vector3.ZERO
+		velocity.y = 0.0
 	if roll_left > 0.0:
 		roll_left = maxf(0.0, roll_left - delta)
 		var roll_axis := global_basis.inverse() * Vector3.UP.cross(roll_direction)
@@ -115,6 +132,7 @@ func toggle_free_float() -> void:
 
 func reset_motion() -> void:
 	velocity = Vector3.ZERO
+	airborne_drift = Vector3.ZERO
 	ground_grace = 0.0
 	jump_buffer = 0.0
 	roll_left = 0.0

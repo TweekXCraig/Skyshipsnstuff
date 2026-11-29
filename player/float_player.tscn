@@ -18,7 +18,10 @@ height = 1.55
 radius = 0.22
 
 [node name="FloatPlayer" type="CharacterBody3D"]
+collision_layer = 32
 collision_mask = 9
+platform_floor_layers = 9
+platform_on_leave = 0
 floor_max_angle = 0.9599311
 floor_snap_length = 0.38
 floor_constant_speed = true

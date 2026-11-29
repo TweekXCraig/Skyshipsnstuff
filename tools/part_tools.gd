@@ -173,7 +173,7 @@ func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: 
 		var overlap := PhysicsShapeQueryParameters3D.new()
 		overlap.shape = carried.pickup_shape.shape
 		overlap.transform = pose * carried.pickup_shape.transform
-		overlap.collision_mask = SURFACE_LAYER | PlaceablePart.SOLID_LAYER
+		overlap.collision_mask = SURFACE_LAYER | PlaceablePart.SOLID_LAYER | player.collision_layer
 		# Hull contact is already validated. Check the actual final volume against nearby bodies.
 		overlap.exclude = [ship.get_rid(), carried.solid_body.get_rid()]
 		can_place = space.intersect_shape(overlap, 1).is_empty()

@@ -75,6 +75,13 @@ after restarting the game. Restoring replaces the current ship with the
 saved frame and fitted parts at the shipyard and returns you to the launch
 platform. Loose props return to their starting positions.
 
+### Move aboard a flying ship
+
+Leave the helm with **E** while the ship is moving. The deck carries the
+character while walking, and jumps inherit the deck's velocity at takeoff.
+Landing clears residual vertical motion. The player collides with the deck
+without applying force to the ship or using any of its lift capacity.
+
 ### Move and place parts
 
 Use **1-4** or the mouse wheel to select a tool in character mode. **2** is
