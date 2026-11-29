@@ -272,8 +272,7 @@ func _draw_frame(lines: ImmediateMesh, thickness: float, show_handles: bool, fra
 				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, SELECTED_COLOR if active else POINT_COLOR)
 
 
-## Build the solid frame from the current draft: wooden beams and decks at 2x scale in one
-## mesh, with a two-sided trimesh collider so the player can stand on decks and not clip beams.
+## Build the solid frame at 2x scale, with box colliders for beams and convex deck colliders.
 ## The caller adds the returned body to the scene.
 func build_physical_frame() -> RigidBody3D:
 	var surface := StandardMaterial3D.new()
@@ -306,26 +305,45 @@ func build_physical_frame() -> RigidBody3D:
 	# Moving bodies need convex shapes. Keep the spaces between beams and decks open.
 	var beam_vertices: PackedVector3Array = beams.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	for index in range(0, beam_vertices.size(), BEAM_VERTEX_COUNT):
-		_add_frame_collider(frame, beam_vertices.slice(index, index + BEAM_VERTEX_COUNT))
+		# Opposite corners give the center of each end of the rendered beam.
+		var a := (beam_vertices[index] + beam_vertices[index + 12]) * 0.5
+		var b := (beam_vertices[index + 1] + beam_vertices[index + 13]) * 0.5
+		var direction := (b - a).normalized()
+		var up := Vector3.RIGHT if absf(direction.dot(Vector3.UP)) > 0.95 else Vector3.UP
+		var box := BoxShape3D.new()
+		box.size = Vector3(MATERIALIZED_BEAM_THICKNESS, MATERIALIZED_BEAM_THICKNESS, a.distance_to(b))
+		var collider := CollisionShape3D.new()
+		collider.shape = box
+		collider.transform = Transform3D(Basis.looking_at(direction, up), (a + b) * 0.5)
+		frame.add_child(collider)
+		if (index + BEAM_VERTEX_COUNT) % (BEAM_VERTEX_COUNT * 32) == 0:
+			await get_tree().process_frame
 	if beams.get_surface_count() > 1:
 		var decks: PackedVector3Array = beams.surface_get_arrays(1)[Mesh.ARRAY_VERTEX]
 		var highest := -INF
-		for index in range(0, decks.size(), 3):
+		for index in range(0, decks.size(), 6):
 			var triangle := decks.slice(index, index + 3)
-			var prism := triangle.duplicate()
-			for vertex in triangle:
-				prism.append(vertex + Vector3.DOWN * 0.05)
-			_add_frame_collider(frame, prism)
-			# Every six vertices form one deck quad. Its shared diagonal lies on the deck.
-			if index % 6 == 0:
-				var center := (triangle[0] + triangle[2]) * 0.5
-				if center.y > highest:
-					highest = center.y
-					frame.set_meta("pilot_position", center + Vector3.UP * 0.82)
+			var fourth := decks[index + 5]
+			var plane := Plane(triangle[0], triangle[1], triangle[2])
+			if absf(plane.distance_to(fourth)) < 0.001:
+				triangle.append(fourth)
+				_add_deck_collider(frame, triangle)
+			else:
+				_add_deck_collider(frame, triangle)
+				_add_deck_collider(frame, decks.slice(index + 3, index + 6))
+			var center := (triangle[0] + triangle[2]) * 0.5
+			if center.y > highest:
+				highest = center.y
+				frame.set_meta("pilot_position", center + Vector3.UP * 0.82)
+			if (index + 6) % 48 == 0:
+				await get_tree().process_frame
 	return frame
 
 
-func _add_frame_collider(frame: RigidBody3D, points: PackedVector3Array) -> void:
+func _add_deck_collider(frame: RigidBody3D, surface: PackedVector3Array) -> void:
+	var points := surface.duplicate()
+	for vertex in surface:
+		points.append(vertex + Vector3.DOWN * 0.05)
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = points
 	var collider := CollisionShape3D.new()

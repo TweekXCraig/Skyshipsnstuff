@@ -5,11 +5,13 @@ const MOVE_TOOL := 1
 const PART_LAYER := 2
 const SURFACE_LAYER := 1
 const SURFACE_GAP := 0.015
+const PLACEMENT_CHECK_INTERVAL_MS := 50
 
 @export var toolbar: HBoxContainer
 var selected := MOVE_TOOL
 var carried: Area3D
 var click_requested := false
+var next_placement_check_ms := 0
 var preview := MeshInstance3D.new()
 
 
@@ -43,6 +45,7 @@ func set_active(active: bool) -> void:
 
 func cancel() -> void:
 	click_requested = false
+	next_placement_check_ms = 0
 	if is_instance_valid(carried):
 		carried.get_node("Visual").show()
 	carried = null
@@ -87,7 +90,14 @@ func _update_toolbar() -> void:
 func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D, reach: float) -> String:
 	if selected != MOVE_TOOL:
 		return "%s · Placeholder" % TOOL_NAMES[selected]
-	var mask := SURFACE_LAYER if is_instance_valid(carried) else SURFACE_LAYER | PART_LAYER
+	var carrying := is_instance_valid(carried)
+	if carrying:
+		var now := Time.get_ticks_msec()
+		# Reuse the preview between checks. A click always checks the current aim.
+		if not click_requested and now < next_placement_check_ms:
+			return "LMB  Attach part     RMB  Cancel" if preview.visible else "Aim at the ship     RMB  Cancel"
+		next_placement_check_ms = now + PLACEMENT_CHECK_INTERVAL_MS
+	var mask := SURFACE_LAYER if carrying else SURFACE_LAYER | PART_LAYER
 	var origin := camera.global_position
 	var end := origin - camera.global_basis.z * (reach + 5.0)
 	var query := PhysicsRayQueryParameters3D.create(origin, end, mask, [player.get_rid()])
@@ -111,10 +121,12 @@ func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3
 		return "LMB  Attach part     RMB  Cancel"
 
 	if in_reach and hit.collider is Area3D and hit.collider.is_in_group("ship_parts"):
+		var visual: MeshInstance3D = hit.collider.get_node("Visual")
+		# Prepare the preview while aiming so pickup usually only toggles visibility.
+		if preview.mesh != visual.mesh:
+			preview.mesh = visual.mesh
 		if clicked:
 			carried = hit.collider
-			var visual: MeshInstance3D = carried.get_node("Visual")
-			preview.mesh = visual.mesh
 			visual.hide()
 			return "Carrying part. Aim at the ship · RMB to cancel"
 		return "LMB  Pick up part"

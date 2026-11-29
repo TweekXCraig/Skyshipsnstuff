@@ -2,6 +2,7 @@ extends Node3D
 
 const INTERACTION_DISTANCE := 12.0
 var interaction_requested := false
+var building_frame := false
 var materialized_frame
 
 @onready var shipyard: StaticBody3D = $Shipyard
@@ -42,6 +43,9 @@ func _physics_process(_delta: float) -> void:
 		interaction_requested = false
 		return
 	var tool_hint: String = part_tools.update_target(player.camera, player, materialized_frame, INTERACTION_DISTANCE)
+	if is_instance_valid(part_tools.carried) and not interaction_requested:
+		readout.text = tool_hint
+		return
 	var origin: Vector3 = player.camera.global_position
 	var end: Vector3 = origin - player.camera.global_basis.z * (INTERACTION_DISTANCE + 5.0)
 	var query := PhysicsRayQueryParameters3D.create(origin, end)
@@ -80,12 +84,14 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	$HUD/FPS.text = "%d FPS" % Engine.get_frames_per_second()
 	if editor.visible:
-		readout.text = editor.status()
+		readout.text = "Building frame…" if building_frame else editor.status()
 	elif materialized_frame != null and materialized_frame.is_piloted:
 		_update_flight_camera(1.0 - exp(-6.0 * delta))
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if building_frame:
+		return
 	if editor.visible:
 		if event.is_action_pressed("interact"):
 			_materialize_frame()
@@ -111,9 +117,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _materialize_frame() -> void:
-	materialized_frame = editor.build_physical_frame()
+	building_frame = true
+	await get_tree().process_frame
+	materialized_frame = await editor.build_physical_frame()
 	$Shipyard/MaterializationPoint.add_child(materialized_frame)
 	editor.close(true)
+	building_frame = false
 	_return_to_player()
 	readout.text = "Frame created. Aim at it and press E to board."
 

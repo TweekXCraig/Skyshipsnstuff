@@ -44,6 +44,19 @@ preview. Left-click again to attach the part. The part follows the ship and
 can be picked up again. Right-click cancels and restores its previous
 placement. Switching tools or entering the editor or helm also cancels.
 
+### Build and placement performance
+
+Materialization builds colliders in batches across frames. Beams use box
+colliders, and planar deck quads share one collider across both triangles.
+While carrying a part, the tool checks placement at most 20 times per
+second. An attach click always checks the current aim.
+
+A first-hover hitch has been reported when the placement preview appears
+over the ship. To isolate it, launch a fresh rendered session and compare
+the first valid hover with the preview visible and with only its drawing
+disabled. Keep the placement raycast active in both runs. First-use
+rendering work is a candidate and still needs verification.
+
 ### Boarding regression check
 
 Create the default frame, attach the orange box, and wait at the yard
