@@ -31,4 +31,4 @@ position = Vector3(0, 1.68, 0)
 script = ExtResource("FrameScript")
 
 [node name="MaterializationPoint" type="Marker3D" parent="."]
-position = Vector3(0, 4.9, 0)
+position = Vector3(5.5, -0.82, 0)

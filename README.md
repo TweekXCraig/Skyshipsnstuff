@@ -20,7 +20,8 @@ yard for the current run. **Esc** discards edits made since opening it. Reopen
 with E. While editing, press **E** to create the physical frame. The preview
 closes, character controls return and the yard stops accepting interactions.
 The bare frame doubles the draft's dimensions while keeping its proportions.
-Its origin is 4 m above the pedestal top. Green preview faces are within 5 degrees
+It materializes at deck level beside the pedestal so you can approach it on foot.
+Green preview faces are within 5 degrees
 of horizontal and become solid decks. The frame and decks both have collision.
 
 ### Fly the finished frame
@@ -32,7 +33,7 @@ ship chase camera.
 Use **W/S** for thrust, **A/D** for yaw, the **mouse** for pitch and roll, and
 **Space/C** to climb or descend. The flight controller supplies hover and
 stabilization. Attached engines supply thrust. Press **E** again to leave the helm
-and return to floating controls.
+and return to character controls.
 
 ### Save and restore a ship
 
@@ -44,7 +45,7 @@ platform. Loose props return to their starting positions.
 
 ### Move and place parts
 
-Use **1-4** or the mouse wheel to select a tool while floating. **2** is
+Use **1-4** or the mouse wheel to select a tool in character mode. **2** is
 **Move / Place**. Survey, Repair, and Salvage are placeholders. Aim at the
 orange test part on the launch platform and left-click to pick it up.
 The original stays visible at its current location while a translucent red
@@ -90,7 +91,17 @@ you command movement. The flight controller skips applying forces while
 the frame is frozen, and any flight keys held on boarding must be
 released before they control the ship.
 
-### Character camera
+### Character movement and camera
+
+Use **WASD** to walk, **Space** to jump, and **C** to roll in your movement
+direction. Gravity defaults to 0.85g, with a short window to jump after
+leaving an edge and a short input buffer before landing. The controller
+accepts slopes up to 55 degrees and steps up ledges up to 0.42 m. Falling
+off the test platform returns you to the starting position.
+
+Press **F** in character mode to toggle free float. Use **WASD** to move,
+**Space** to rise, and **C** to descend. Press **F** again to return to
+grounded movement.
 
 The third-person camera rides on a 4.5 m spring arm offset 0.75 m to the right in
 `player/float_player.tscn`. The arm pulls in around solid beams and decks
@@ -98,7 +109,7 @@ and extends again when clear. The capsule hides at close range to keep the
 view clear. The editor uses its own orbit camera and hands control back to
 the character camera when you close the draft or create the frame.
 
-To check the camera, float into the finished frame and turn with a beam or
+To check the camera, walk into the finished frame and turn with a beam or
 deck behind you. The view should pull in before hitting the obstruction
 and move back out once clear.
 
@@ -116,7 +127,7 @@ four tiers, then try a seventh bay. A rejected edit should preserve the shape.
 Keep the draft with Enter, reopen it, remove a tier, and cancel. Reopen again to
 confirm the kept tier is still present. The upper-right FPS counter should remain
 visible when entering and leaving the editor. Edit a vertex and press E to
-create the frame. Check that the edited shape appears above the yard and that
-the green faces become decks while steep bays stay open. Float down onto a
+create the frame. Check that the edited shape appears beside the yard and that
+the green faces become decks while steep bays stay open. Jump onto a
 deck to check its collision, then
 aim back at the cylinder and press E again to verify that the yard is locked.

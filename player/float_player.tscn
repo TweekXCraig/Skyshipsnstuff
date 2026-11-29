@@ -19,7 +19,9 @@ radius = 0.22
 
 [node name="FloatPlayer" type="CharacterBody3D"]
 collision_mask = 9
-motion_mode = 1
+floor_max_angle = 0.9599311
+floor_snap_length = 0.38
+floor_constant_speed = true
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]

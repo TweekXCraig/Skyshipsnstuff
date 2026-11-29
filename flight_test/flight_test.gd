@@ -39,7 +39,12 @@ func _return_to_player() -> void:
 	part_tools.set_active(true)
 	controls.offset_top = -101.0
 	controls.offset_bottom = -72.0
-	controls.text = "WASD  Float     Space/C  Up/Down     Mouse  Look     1-4 / Wheel  Tools"
+	_update_character_controls()
+
+
+func _update_character_controls() -> void:
+	controls.text = "WASD  Float     Space/C  Up/Down     F  Walk" if player.free_float else "WASD  Move     Space  Jump     C  Roll     F  Float"
+	controls.text += "     Mouse  Look     1-4 / Wheel  Tools"
 	if materialized_frame == null:
 		controls.text += "     E  Edit frame"
 	else:
@@ -50,6 +55,10 @@ func _return_to_player() -> void:
 func _physics_process(_delta: float) -> void:
 	if editor.visible or building_frame:
 		return
+	if not player.free_float and player.global_position.y < player_spawn_pose.origin.y - 18.0:
+		player.transform = player_spawn_pose
+		player.reset_motion()
+		part_tools.cancel()
 	if materialized_frame != null and materialized_frame.is_piloted:
 		if interaction_requested:
 			_leave_frame()
@@ -84,7 +93,7 @@ func _physics_process(_delta: float) -> void:
 	readout.text = "E  Edit ship frame" if in_reach else "Aim at the shipyard to edit the frame"
 	if interaction_requested and in_reach:
 		part_tools.set_active(false)
-		player.velocity = Vector3.ZERO
+		player.reset_motion()
 		player.set_physics_process(false)
 		editor.open(editor_camera)
 		editor_camera.make_current()
@@ -127,8 +136,13 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			editor.handle_event(event)
 		return
-	if (materialized_frame == null or not materialized_frame.is_piloted) and part_tools.handle_event(event):
-		return
+	if materialized_frame == null or not materialized_frame.is_piloted:
+		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F:
+			player.toggle_free_float()
+			_update_character_controls()
+			return
+		if part_tools.handle_event(event):
+			return
 	if event.is_action_pressed("interact"):
 		interaction_requested = true
 	elif event.is_action_pressed("ui_cancel"):
@@ -146,7 +160,7 @@ func _materialize_frame() -> void:
 	building_frame = true
 	await get_tree().process_frame
 	materialized_frame = await editor.build_physical_frame()
-	$Shipyard/MaterializationPoint.add_child(materialized_frame)
+	_spawn_at_yard(materialized_frame)
 	editor.close(true)
 	building_frame = false
 	_return_to_player()
@@ -216,13 +230,13 @@ func _restore_layout() -> void:
 		materialized_frame.get_parent().remove_child(materialized_frame)
 		materialized_frame.queue_free()
 	materialized_frame = restored
-	$Shipyard/MaterializationPoint.add_child(restored)
+	_spawn_at_yard(restored)
 	for id in attachments:
 		var part: PlaceablePart = yard_parts[id]
 		part.reparent(restored, false)
 		part.transform = attachments[id]
 	player.transform = player_spawn_pose
-	player.velocity = Vector3.ZERO
+	player.reset_motion()
 	building_frame = false
 	_return_to_player()
 	_show_save_notice("Restored Yard Layout")
@@ -232,6 +246,12 @@ func _show_save_notice(message: String) -> void:
 	save_notice = message
 	readout.text = message
 	save_notice_until = Time.get_ticks_msec() + 1800
+
+
+func _spawn_at_yard(ship: RigidBody3D) -> void:
+	# Keep wide hulls clear of the pedestal while leaving a walkable approach.
+	ship.position.x = maxf(0.0, float(ship.engine_reference_half_width) + 1.8 - 5.5)
+	$Shipyard/MaterializationPoint.add_child(ship)
 
 
 func _board_frame(helm: PlaceablePart) -> void:

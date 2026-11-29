@@ -1,9 +1,25 @@
 extends CharacterBody3D
 
-const MOVE_SPEED := 8.0
 const MOUSE_SENSITIVITY := 0.003
+const FLOAT_SPEED := 8.0
+
+@export_range(0.1, 2.0, 0.01) var gravity_scale := 0.85
+@export var move_speed := 6.0
+@export var jump_speed := 6.8
+@export var step_height := 0.42
+@export var coyote_time := 0.12
+@export var jump_buffer_time := 0.14
+@export var roll_speed := 10.0
+@export var roll_duration := 0.35
+@export var roll_recovery := 0.25
 
 var look_pitch := 0.0
+var ground_grace := 0.0
+var jump_buffer := 0.0
+var roll_left := 0.0
+var recovery_left := 0.0
+var roll_direction := Vector3.ZERO
+var free_float := false
 
 @onready var camera_arm: SpringArm3D = $CameraArm
 @onready var camera: Camera3D = $CameraArm/CharacterCamera
@@ -25,15 +41,81 @@ func look_with_mouse(relative: Vector2) -> void:
 	camera_arm.rotation.x = look_pitch
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	var move := Input.get_vector("turn_left", "turn_right", "forward", "reverse")
-	var elevation := Input.get_axis("descend", "climb")
-	var direction := global_basis * Vector3(move.x, elevation, move.y)
-	velocity = direction.limit_length() * MOVE_SPEED
+	if free_float:
+		var elevation := Input.get_axis("descend", "climb")
+		velocity = (global_basis * Vector3(move.x, elevation, move.y)).limit_length() * FLOAT_SPEED
+		move_and_slide()
+		return
+	var direction := global_basis * Vector3(move.x, 0.0, move.y)
+	var grounded := is_on_floor()
+	# Keep a brief jump window on either side of landing or leaving a ledge.
+	ground_grace = coyote_time if grounded else maxf(0.0, ground_grace - delta)
+	jump_buffer = jump_buffer_time if Input.is_action_just_pressed("climb") else maxf(0.0, jump_buffer - delta)
+	recovery_left = maxf(0.0, recovery_left - delta)
+	if grounded and recovery_left == 0.0 and Input.is_action_just_pressed("descend"):
+		roll_direction = direction.normalized() if not direction.is_zero_approx() else -global_basis.z
+		roll_left = roll_duration
+		recovery_left = roll_duration + roll_recovery
+
+	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
+	if roll_left > 0.0:
+		horizontal = roll_direction * roll_speed
+	else:
+		horizontal = horizontal.move_toward(direction * move_speed, (30.0 if grounded else 8.0) * delta)
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	velocity.y -= get_gravity().length() * gravity_scale * delta
+	if jump_buffer > 0.0 and ground_grace > 0.0 and roll_left <= 0.0:
+		velocity.y = jump_speed
+		ground_grace = 0.0
+		jump_buffer = 0.0
+	elif grounded:
+		_try_step(horizontal * delta)
 	move_and_slide()
+	if roll_left > 0.0:
+		roll_left = maxf(0.0, roll_left - delta)
+		var roll_axis := global_basis.inverse() * Vector3.UP.cross(roll_direction)
+		$Capsule.basis = Basis(roll_axis.normalized(), TAU * (1.0 - roll_left / roll_duration))
+
+
+func _try_step(motion: Vector3) -> void:
+	if motion.is_zero_approx():
+		return
+	var hit := KinematicCollision3D.new()
+	if not test_move(global_transform, motion, hit) or hit.get_normal().dot(Vector3.UP) >= cos(floor_max_angle):
+		return
+	var up := Vector3.UP * step_height
+	if test_move(global_transform, up):
+		return
+	var raised := global_transform.translated(up)
+	# Probe beyond the rounded capsule lip to find the step's flat top.
+	var probe := motion.normalized() * maxf(motion.length(), 0.35)
+	if test_move(raised, probe):
+		return
+	if not test_move(raised.translated(probe), -up, hit) or hit.get_normal().dot(Vector3.UP) < cos(floor_max_angle):
+		return
+	# Raise only as far as the walkable surface found beyond the obstruction.
+	global_position.y += maxf(0.0, step_height + hit.get_travel().y) + safe_margin
 
 
 func set_piloting(piloting: bool) -> void:
 	set_physics_process(not piloting)
 	$CollisionShape3D.set_deferred("disabled", piloting)
+	reset_motion()
+
+
+func toggle_free_float() -> void:
+	free_float = not free_float
+	motion_mode = MOTION_MODE_FLOATING if free_float else MOTION_MODE_GROUNDED
+	reset_motion()
+
+
+func reset_motion() -> void:
 	velocity = Vector3.ZERO
+	ground_grace = 0.0
+	jump_buffer = 0.0
+	roll_left = 0.0
+	recovery_left = 0.0
+	$Capsule.basis = Basis.IDENTITY
