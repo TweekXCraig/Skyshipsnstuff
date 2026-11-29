@@ -27,13 +27,14 @@ of horizontal and become solid decks. The frame and decks both have collision.
 ### Fly the finished frame
 
 After creating the frame, attach the blue helm to a deck with **Move / Place**.
-Aim at the fitted helm and press **E** to snap behind it and switch to the
-ship chase camera.
+Aim at the fitted helm and press **E** to snap behind it and switch to
+first-person steering.
 
-Use **W/S** for thrust, **A/D** for yaw, the **mouse** for pitch and roll, and
-**Space/C** to climb or descend. The flight controller supplies hover and
-stabilization. Attached engines supply thrust. Press **E** again to leave the helm
-and return to character controls.
+Hold **W/S** to adjust the thrust lever and **Space/C** to adjust the lift
+lever. Both levers retain their settings when you release the keys or leave
+the helm. Settings from −10% to +10% count as neutral. Press **X** to center
+both levers. Use **A/D** for yaw
+and the **mouse** for pitch and roll. Press **E** to leave the helm.
 
 ### Player inventory
 

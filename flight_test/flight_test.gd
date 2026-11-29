@@ -9,6 +9,7 @@ const CargoChest := preload("res://tools/cargo_chest.gd")
 var interaction_requested := false
 var building_frame := false
 var materialized_frame
+var active_helm: PlaceablePart
 var yard_parts: Dictionary = {}
 var part_spawn_poses: Dictionary = {}
 var player_spawn_pose: Transform3D
@@ -132,7 +133,7 @@ func _physics_process(_delta: float) -> void:
 	interaction_requested = false
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	$HUD/FPS.text = "%d FPS" % Engine.get_frames_per_second()
 	$HUD/ShipMass.visible = materialized_frame != null
 	if materialized_frame != null:
@@ -144,7 +145,7 @@ func _process(delta: float) -> void:
 	if editor.visible:
 		readout.text = "Building frame…" if building_frame else editor.status()
 	elif materialized_frame != null and materialized_frame.is_piloted:
-		_update_flight_camera(1.0 - exp(-6.0 * delta))
+		_update_lever_readout()
 	elif building_frame or Time.get_ticks_msec() < save_notice_until:
 		readout.text = save_notice
 
@@ -186,6 +187,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 	if event.is_action_pressed("interact"):
 		interaction_requested = true
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_X:
+		if materialized_frame != null and materialized_frame.is_piloted:
+			materialized_frame.neutralize_levers()
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -334,6 +338,7 @@ func _spawn_at_yard(ship: RigidBody3D) -> void:
 
 
 func _board_frame(helm: PlaceablePart) -> void:
+	active_helm = helm
 	part_tools.set_active(false)
 	controls.offset_top = -46.0
 	controls.offset_bottom = -16.0
@@ -342,14 +347,14 @@ func _board_frame(helm: PlaceablePart) -> void:
 	player.global_transform = helm.steering_position.global_transform
 	materialized_frame.begin_piloting()
 	materialized_frame.freeze = false
-	editor_camera.make_current()
-	_update_flight_camera(1.0)
+	player.steering_camera.make_current()
 	reticle.hide()
-	readout.text = "Piloting frame"
-	controls.text = "W/S  Thrust    A/D  Yaw    Mouse  Pitch/Roll    Space/C  Up/Down    E  Leave helm"
+	_update_lever_readout()
+	controls.text = "W/S  Thrust lever    Space/C  Lift lever    X  Neutral    A/D  Yaw    Mouse  Pitch/Roll    E  Leave helm"
 
 
 func _leave_frame() -> void:
+	active_helm = null
 	var exit_point: Vector3 = player.global_position + Vector3.UP * 0.9
 	player.reparent(self)
 	player.global_position = exit_point
@@ -359,9 +364,19 @@ func _leave_frame() -> void:
 	_return_to_player()
 
 
-func _update_flight_camera(blend: float) -> void:
-	var heading: Basis = materialized_frame.level_basis()
-	var focus: Vector3 = player.global_position
-	var position := focus + heading * Vector3(0.0, 4.0, 11.5)
-	var target := Transform3D(Basis.IDENTITY, position).looking_at(focus - heading.z * 3.0)
-	editor_camera.global_transform = editor_camera.global_transform.interpolate_with(target, blend)
+func _update_lever_readout() -> void:
+	readout.text = "Thrust %s     Lift %s" % [
+		_format_lever(materialized_frame.thrust_lever),
+		_format_lever(materialized_frame.elevation_lever),
+	]
+	var thrust_handle := active_helm.get_node_or_null("ThrustLever") as Node3D
+	var lift_handle := active_helm.get_node_or_null("LiftLever") as Node3D
+	if thrust_handle != null:
+		thrust_handle.rotation.x = -materialized_frame.thrust_lever * deg_to_rad(38.0)
+	if lift_handle != null:
+		lift_handle.rotation.x = -materialized_frame.elevation_lever * deg_to_rad(38.0)
+
+
+func _format_lever(setting: float) -> String:
+	var percent := "%+d%%" % roundi(setting * 100.0)
+	return "Neutral (%s)" % percent if is_zero_approx(materialized_frame.lever_output(setting)) else percent

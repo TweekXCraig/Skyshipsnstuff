@@ -4,6 +4,10 @@ extends RigidBody3D
 @export_range(1.0, 5000.0, 1.0, "or_greater", "suffix:kg") var lift_capacity := 1000.0
 ## Converts nominal engine ratings into flight force at the new ship mass scale.
 @export_range(1.0, 50.0, 0.5, "or_greater") var engine_force_scale := 25.0
+## Lever travel per second while a pilot holds a control key.
+@export_range(0.1, 3.0, 0.05) var lever_rate := 0.85
+## Travel around center that commands zero thrust or vertical speed.
+@export_range(0.0, 0.9, 0.01) var lever_deadzone := 0.10
 ## Horizontal velocity damping. Higher values slow the ship more quickly.
 @export_range(0.0, 5.0, 0.05, "or_greater", "suffix:/s") var damping: float = 0.8
 
@@ -43,6 +47,8 @@ var mouse_tilt := Vector2.ZERO
 var inherited_actions: Array[StringName] = []
 var engine_reference_half_width := 1.0
 var frame_mass := 12.0
+var thrust_lever := 0.0
+var elevation_lever := 0.0
 
 
 func _ready() -> void:
@@ -83,13 +89,17 @@ func _physics_process(delta: float) -> void:
 	# Godot retains applied forces while frozen and releases them on the first flight tick.
 	if freeze:
 		return
-	var elevation := _flight_strength(&"climb") - _flight_strength(&"descend")
-	var throttle := _flight_strength(&"forward") - _flight_strength(&"reverse")
+	var thrust_input := _flight_strength(&"forward") - _flight_strength(&"reverse")
+	var elevation_input := _flight_strength(&"climb") - _flight_strength(&"descend")
+	thrust_lever = clampf(thrust_lever + thrust_input * lever_rate * delta, -1.0, 1.0)
+	elevation_lever = clampf(elevation_lever + elevation_input * lever_rate * delta, -1.0, 1.0)
+	var elevation := lever_output(elevation_lever)
+	var throttle := lever_output(thrust_lever)
 	var steering := _flight_strength(&"turn_left") - _flight_strength(&"turn_right")
 	var altitude := global_position.y
 	var heading := level_basis()
 
-	# Hold the altitude where the pilot releases the vertical control.
+	# At neutral, hold the altitude where the elevation lever stopped commanding motion.
 	if elevation != 0.0 or moving_vertically:
 		hover_altitude = altitude
 	moving_vertically = elevation != 0.0
@@ -127,6 +137,15 @@ func _physics_process(delta: float) -> void:
 
 	var horizontal_velocity := Vector3(linear_velocity.x, 0.0, linear_velocity.z)
 	apply_central_force(drive_force - horizontal_velocity * damping * mass)
+
+
+func neutralize_levers() -> void:
+	thrust_lever = 0.0
+	elevation_lever = 0.0
+
+
+func lever_output(setting: float) -> float:
+	return signf(setting) * clampf((absf(setting) - lever_deadzone) / (1.0 - lever_deadzone), 0.0, 1.0)
 
 
 ## XYZ is full-throttle force in ship space. W is the trimmed yaw torque.

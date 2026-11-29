@@ -41,3 +41,8 @@ margin = 0.08
 position = Vector3(0, 0, 4.5)
 fov = 65.0
 near = 0.05
+
+[node name="SteeringCamera" type="Camera3D" parent="."]
+position = Vector3(0, 0.62, 0)
+fov = 75.0
+near = 0.04

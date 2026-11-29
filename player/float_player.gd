@@ -23,6 +23,7 @@ var free_float := false
 
 @onready var camera_arm: SpringArm3D = $CameraArm
 @onready var camera: Camera3D = $CameraArm/CharacterCamera
+@onready var steering_camera: Camera3D = $SteeringCamera
 
 
 func _ready() -> void:
@@ -32,7 +33,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# Avoid filling the view with the capsule when the arm has to collapse.
-	$Capsule.visible = not camera.current or camera_arm.get_hit_length() >= 0.9
+	$Capsule.visible = not steering_camera.current and (not camera.current or camera_arm.get_hit_length() >= 0.9)
 
 
 func look_with_mouse(relative: Vector2) -> void:
