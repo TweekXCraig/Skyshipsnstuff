@@ -52,6 +52,8 @@ Box contents remain available when you close and reopen it during the run.
 The green **cargo chest** has a **4 × 5** grid. Open it with **E**, then use
 **Move / Place** to fit it to the ship. Its contents stay inside when you
 move it, and **E** opens it again once fitted.
+Saving the ship also saves each fitted chest's stacks, including their
+positions and rotations. Restored contents are exempt from the lift budget.
 
 ### Ship mass and lift
 

@@ -16,6 +16,26 @@ func _init(dimensions := Vector2i(6, 5)) -> void:
 	grid_size = dimensions
 
 
+## Validate into a separate grid so a damaged layout never changes the live inventory.
+func restored_copy(data: Variant) -> RefCounted:
+	if not data is Array or data.size() > grid_size.x * grid_size.y:
+		return null
+	var restored = get_script().new(grid_size)
+	for stack in data:
+		if not stack is Dictionary:
+			return null
+		var id: Variant = stack.get("id")
+		var count: Variant = stack.get("count")
+		var cell: Variant = stack.get("cell")
+		var rotated: Variant = stack.get("rotated")
+		if not id is String or not ITEMS.has(id) or not count is int or count < 1 or count > STACK_LIMIT:
+			return null
+		if not cell is Vector2i or not rotated is bool or not restored.fits(id, cell, rotated):
+			return null
+		restored.stacks.append({"id": id, "count": count, "cell": cell, "rotated": rotated})
+	return restored
+
+
 func footprint(id: String, rotated: bool) -> Vector2i:
 	var size: Vector2i = ITEMS[id].size
 	return Vector2i(size.y, size.x) if rotated else size
@@ -31,7 +51,8 @@ func stack_at(cell: Vector2i) -> int:
 
 func fits(id: String, cell: Vector2i, rotated: bool, ignore := -1) -> bool:
 	var area := Rect2i(cell, footprint(id, rotated))
-	if not Rect2i(Vector2i.ZERO, grid_size).encloses(area):
+	var bounds := Rect2i(Vector2i.ZERO, grid_size)
+	if not bounds.has_point(cell) or not bounds.encloses(area):
 		return false
 	for index in stacks.size():
 		var stack := stacks[index]

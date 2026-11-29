@@ -224,17 +224,25 @@ func _save_layout() -> void:
 		_show_save_notice("Create a frame before saving")
 		return
 	var attachments := {}
+	var chest_contents := {}
 	for id in yard_parts:
 		var part: PlaceablePart = yard_parts[id]
 		if part.get_parent() == materialized_frame:
 			attachments[id] = part.transform
+			if part is CargoChest:
+				chest_contents[id] = part.inventory.stacks
 	# Finish writing the temporary file before replacing the previous save.
 	var temporary := SAVE_PATH + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		_show_save_notice("Could not open the layout for saving")
 		return
-	file.store_var({"version": SAVE_VERSION, "frame": editor.stations, "attachments": attachments})
+	file.store_var({
+		"version": SAVE_VERSION,
+		"frame": editor.stations,
+		"attachments": attachments,
+		"chest_contents": chest_contents,
+	})
 	file.flush()
 	var error := file.get_error()
 	file.close()
@@ -257,11 +265,28 @@ func _restore_layout() -> void:
 		_show_save_notice("Yard Layout is damaged or uses an unsupported version")
 		return
 	var attachments: Dictionary = layout.attachments
+	# Older layout files have no chest contents and restore fitted chests empty.
+	var chest_contents: Variant = layout.get("chest_contents", {})
+	if not chest_contents is Dictionary:
+		_show_save_notice("Yard Layout contains invalid chest contents")
+		return
+	for id in chest_contents:
+		if not attachments.has(id) or not yard_parts.get(id) is CargoChest:
+			_show_save_notice("Yard Layout contains an unknown cargo chest")
+			return
+	var restored_contents := {}
 	for id in attachments:
 		var pose: Variant = attachments[id]
 		if not yard_parts.has(id) or not pose is Transform3D or not pose.is_finite():
 			_show_save_notice("Yard Layout contains an unknown part or invalid pose")
 			return
+		var chest := yard_parts[id] as CargoChest
+		if chest != null:
+			var inventory := chest.inventory.restored_copy(chest_contents.get(id, []))
+			if inventory == null:
+				_show_save_notice("Yard Layout contains invalid chest contents")
+				return
+			restored_contents[id] = inventory
 	if not editor.restore_draft(layout.frame):
 		_show_save_notice("Yard Layout contains an invalid frame")
 		return
@@ -287,6 +312,8 @@ func _restore_layout() -> void:
 		var part: PlaceablePart = yard_parts[id]
 		part.reparent(restored, false)
 		part.transform = attachments[id]
+		if part is CargoChest:
+			part.inventory.stacks = restored_contents[id].stacks
 	player.transform = player_spawn_pose
 	player.reset_motion()
 	building_frame = false
