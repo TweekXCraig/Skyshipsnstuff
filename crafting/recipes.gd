@@ -6,13 +6,24 @@ const RECIPES := {
 	"recipe.storage_box": {
 		"station": "bench",
 		"output_id": Catalog.STORAGE_BOX,
+		"scene": preload("res://tools/cargo_chest.tscn"),
 		"slots": [
 			{"key": "panels", "quantity": 6, "category": "wood"},
 		],
 	},
+	"recipe.helm": {
+		"station": "bench",
+		"output_id": 4004,
+		"scene": preload("res://tools/test_helm.tscn"),
+		"slots": [
+			{"key": "housing", "quantity": 6, "category": "wood"},
+			{"key": "controls", "quantity": 6, "category": "metal"},
+		],
+	},
 	"recipe.basic_engine": {
-		"station": "assembly_station",
+		"station": "bench",
 		"output_id": Catalog.ENGINE,
+		"scene": preload("res://tools/test_engine.tscn"),
 		"slots": [
 			{"key": "casing", "quantity": 8, "category": "metal"},
 			{"key": "internals", "quantity": 12, "category": "metal"},
@@ -32,6 +43,12 @@ const RECIPES := {
 }
 
 
+static func accepts(slot: Dictionary, id: int) -> bool:
+	if slot.has("item_id"):
+		return id == slot.item_id
+	return Catalog.ITEMS.get(id, {}).get("category") == slot.category
+
+
 ## Resolve a complete selection without modifying inventory. The aggregated costs
 ## are shared by the preview and future fabrication, including repeated materials.
 static func preview(recipe_id: String, selections: Dictionary) -> Dictionary:
@@ -48,11 +65,17 @@ static func preview(recipe_id: String, selections: Dictionary) -> Dictionary:
 		if not id is int or not Catalog.ITEMS.has(id):
 			return {"error": "Select an item for %s" % slot.key}
 		var item: Dictionary = Catalog.ITEMS[id]
-		if slot.has("item_id"):
-			if id != slot.item_id:
-				return {"error": "Invalid item for %s" % slot.key}
-		elif item.get("category") != slot.category:
-			return {"error": "Invalid material category for %s" % slot.key}
+		if not accepts(slot, id):
+			return {"error": "Invalid material for %s" % slot.key}
 		costs[id] = int(costs.get(id, 0)) + int(slot.quantity)
 		weight_kg += float(item.attributes.weight_kg) * int(slot.quantity)
-	return {"output_id": recipe.output_id, "costs": costs, "weight_kg": weight_kg}
+	var result := {"output_id": recipe.output_id, "costs": costs, "weight_kg": weight_kg}
+	if recipe.output_id == Catalog.ENGINE:
+		var casing: Dictionary = Catalog.ITEMS[selections.casing].attributes
+		var internals: Dictionary = Catalog.ITEMS[selections.internals].attributes
+		var propeller: Dictionary = Catalog.ITEMS[selections.propeller].attributes
+		var baseline := 55.0 + 0.65 * float(internals.strength)
+		var casing_limit := 72.0 + 0.60 * float(casing.strength)
+		var propeller_limit := 90.0 + 0.55 * float(propeller.strength)
+		result.engine_power = minf(baseline, minf(casing_limit, propeller_limit))
+	return result

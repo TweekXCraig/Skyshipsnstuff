@@ -16,6 +16,8 @@ const SOLID_LAYER := 8
 @onready var visual: MeshInstance3D = $Visual
 @onready var pickup_shape: CollisionShape3D = $PickupShape
 var solid_body: AnimatableBody3D
+var crafted_recipe_id := ""
+var crafted_materials: Dictionary = {}
 
 
 func _ready() -> void:

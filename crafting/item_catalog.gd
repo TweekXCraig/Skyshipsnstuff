@@ -1,6 +1,7 @@
 extends RefCounted
 
 const PINE := 1000
+const CEDAR := 1001
 const IRON := 2001
 const SKY_CRYSTAL := 3000
 const CANVAS := 3001
@@ -15,7 +16,7 @@ const LEGACY_IDS := {"timber": PINE, "iron": 1, "crystal": SKY_CRYSTAL}
 const ITEMS := {
 	1: {"key": "legacy.iron_ore", "name": "Iron Ore", "type": "legacy", "status": "legacy", "size": Vector2i(2, 2), "stack_limit": 50, "color": Color("#b8cadb")},
 	1000: {"key": "wood.pine", "name": "Pine", "type": "material", "status": "planned", "category": "wood", "attributes": {"weight_kg": 0.6, "strength": 30, "thermal_conductivity": 12}, "size": Vector2i(3, 1), "stack_limit": 50, "color": Color("#e5b588")},
-	1001: {"key": "wood.cedar", "name": "Cedar", "type": "material", "status": "planned", "category": "wood", "attributes": {"weight_kg": 0.7, "strength": 35, "thermal_conductivity": 6}, "size": Vector2i(3, 1), "stack_limit": 50, "color": Color("#b5c5cc")},
+	1001: {"key": "wood.cedar", "name": "Cedar", "type": "material", "status": "planned", "category": "wood", "attributes": {"weight_kg": 0.7, "strength": 35, "thermal_conductivity": 6}, "size": Vector2i(3, 1), "stack_limit": 50, "color": Color("#c28568")},
 	1002: {"key": "wood.birch", "name": "Birch", "type": "material", "status": "planned", "category": "wood", "attributes": {"weight_kg": 0.9, "strength": 50, "thermal_conductivity": 16}, "size": Vector2i(3, 1), "stack_limit": 50, "color": Color("#b5c5cc")},
 	1003: {"key": "wood.ash", "name": "Ash", "type": "material", "status": "planned", "category": "wood", "attributes": {"weight_kg": 1.1, "strength": 65, "thermal_conductivity": 20}, "size": Vector2i(3, 1), "stack_limit": 50, "color": Color("#b5c5cc")},
 	1004: {"key": "wood.oak", "name": "Oak", "type": "material", "status": "planned", "category": "wood", "attributes": {"weight_kg": 1.4, "strength": 78, "thermal_conductivity": 24}, "size": Vector2i(3, 1), "stack_limit": 50, "color": Color("#b5c5cc")},

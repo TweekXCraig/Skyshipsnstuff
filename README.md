@@ -103,13 +103,25 @@ Fly about 400 m straight ahead from the shipyard toward the **DELIVERY**
 marker. Use **E** to open the empty stationary chest and transfer any
 item from your inventory. The first successful deposit shows **SUCCESS**
 and spawns Pine, usable Iron, and Sky Crystal bundles in front of the chest.
-Rewards spawn once per run. Bring Pine back to the launch platform and aim at
-the **CRAFTING BENCH** on the west side of the launch platform. Press **E** to see the storage box
-recipe and your Pine count. **Craft storage box** spends six Pine and spawns a
-3.6 kg box on the adjacent output pad. Clear the pad before crafting another.
-Press **I** or **Esc** to close the bench, then open the box with **E** or fit
-it to the ship with **Move / Place**. Crafted boxes have a 4 x 4 grid and are
-available during the current run. Yard Layout does not save crafted boxes yet.
+Rewards spawn once per run. Aim at the **CRAFTING BENCH** on the west side of
+the launch platform and press **E**. Choose **Storage Box**, **Helm**, or **Engine** from the left-hand schematic list. For a box, drag Pine or Cedar from your inventory onto **Panels**. Dropping wood into the slot sets aside six units immediately,
+and the preview shows the empty box weight: 3.6 kg in Pine or 4.2 kg in Cedar.
+A Cedar bundle is available near the bench. Click the slot to clear it, or
+drop another wood onto it to replace the selection.
+
+Clearing the slot, switching woods, or closing the bench returns any unspent wood.
+**Craft storage box** uses the slotted wood and creates a box on the
+adjacent output pad. Clear the pad before crafting again. Press **I** or
+**Esc** to close the bench, then open the box with **E** or fit it to the
+ship with **Move / Place**. Fitted boxes contribute their empty weight to
+ship mass. Yard Layout saves each fitted box's wood, weight, placement,
+and 4 x 4 contents.
+
+The helm takes wood for its housing and metal for its controls. The engine
+takes wood for its propeller and metal for its casing, internals, and heat
+sink. A Steel bundle near the bench gives you a second metal to compare
+with Iron. The engine preview shows the resulting mass and maximum thrust.
+Switching schematics returns any materials in the old slots.
 
 ### Move and place parts
 
@@ -204,7 +216,7 @@ aim back at the cylinder and press E again to verify that the yard is locked.
 
 The item catalog assigns stable integer IDs and readable keys. Recipe slots
 accept a material category or a specific item. The preview totals requirements
-by ID and calculates output mass before the bench consumes any inventory.
-Yard Layout version 2 writes integer stack IDs. Version 1 layouts still load.
+by ID and calculates output mass from the selected materials.
+Yard Layout version 4 saves fitted crafted boxes, helms, and engines. Versions 1–3 still load.
 Old Timber becomes Pine, old Sky Crystal keeps its identity, and old Iron Ore
 remains a legacy stack distinct from usable Iron.

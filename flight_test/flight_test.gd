@@ -3,7 +3,9 @@ extends Node3D
 const INTERACTION_DISTANCE := 12.0
 const RESPAWN_DROP_DISTANCE := 118.0
 const SAVE_PATH := "user://yard-layout.save"
-const SAVE_VERSION := 2
+const SAVE_VERSION := 4
+const Recipes := preload("res://crafting/recipes.gd")
+const InventorySlots := preload("res://player/inventory_slots.gd")
 const Catalog := preload("res://crafting/item_catalog.gd")
 const MaterialPickup := preload("res://player/material_pickup.gd")
 const CraftingBench := preload("res://crafting/crafting_bench.gd")
@@ -82,8 +84,8 @@ func _physics_process(_delta: float) -> void:
 		# Run the bench's output overlap query in the physics step.
 		if inventory_panel.craft_requested:
 			inventory_panel.craft_requested = false
-			inventory_panel.craft_feedback.text = $CraftingBench.craft(inventory_panel.inventory)
-			inventory_panel.refresh_crafting()
+			var crafted: bool = $CraftingBench.craft_reserved(inventory_panel.recipe_id, inventory_panel.materials)
+			inventory_panel.complete_craft("Part crafted" if crafted else "Output pad is blocked", crafted)
 		return
 	if editor.visible or building_frame:
 		return
@@ -116,7 +118,7 @@ func _physics_process(_delta: float) -> void:
 	if in_reach and hit.collider is CraftingBench:
 		readout.text = "E  Use crafting bench"
 		if interaction_requested:
-			_open_inventory(null, "Box", hit.collider.recipe_preview)
+			_open_inventory(null, "Box", true)
 		interaction_requested = false
 		return
 	if in_reach and hit.collider is StorageBox:
@@ -245,7 +247,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			player.look_with_mouse(event.relative)
 
 
-func _open_inventory(storage: RefCounted = null, caption := "Box", preview: Dictionary = {}) -> void:
+func _open_inventory(storage: RefCounted = null, caption := "Box", crafting := false) -> void:
 	interaction_requested = false
 	save_notice_until = 0
 	player.reset_motion()
@@ -253,10 +255,10 @@ func _open_inventory(storage: RefCounted = null, caption := "Box", preview: Dict
 	part_tools.set_active(false)
 	reticle.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	if preview.is_empty():
-		inventory_panel.open(storage, caption)
+	if crafting:
+		inventory_panel.open_crafting()
 	else:
-		inventory_panel.open_crafting(preview)
+		inventory_panel.open(storage, caption)
 
 
 func _materialize_frame() -> void:
@@ -270,7 +272,7 @@ func _materialize_frame() -> void:
 	readout.text = "Frame created. Fit a helm to a deck to steer."
 
 
-func _save_layout() -> void:
+func _save_layout(save_path := SAVE_PATH) -> void:
 	if materialized_frame == null:
 		_show_save_notice("Create a frame before saving")
 		return
@@ -282,8 +284,28 @@ func _save_layout() -> void:
 			attachments[id] = part.transform
 			if part is CargoChest:
 				chest_contents[id] = part.inventory.stacks
+	var crafted_boxes: Array[Dictionary] = []
+	var crafted_parts: Array[Dictionary] = []
+	for child in materialized_frame.get_children():
+		if child is CargoChest and child.crafted_wood_id != 0:
+			crafted_boxes.append({
+				"wood_id": child.crafted_wood_id,
+				"mass_kg": child.part_mass,
+				"pose": child.transform,
+				"stacks": child.inventory.stacks,
+			})
+		elif child is PlaceablePart and not child.crafted_recipe_id.is_empty():
+			var record := {
+				"recipe_id": child.crafted_recipe_id,
+				"materials": child.crafted_materials,
+				"mass_kg": child.part_mass,
+				"pose": child.transform,
+			}
+			if child is EnginePart:
+				record.engine_power = child.engine_power
+			crafted_parts.append(record)
 	# Finish writing the temporary file before replacing the previous save.
-	var temporary := SAVE_PATH + ".tmp"
+	var temporary := save_path + ".tmp"
 	var file := FileAccess.open(temporary, FileAccess.WRITE)
 	if file == null:
 		_show_save_notice("Could not open the layout for saving")
@@ -293,26 +315,28 @@ func _save_layout() -> void:
 		"frame": editor.stations,
 		"attachments": attachments,
 		"chest_contents": chest_contents,
+		"crafted_boxes": crafted_boxes,
+		"crafted_parts": crafted_parts,
 	})
 	file.flush()
 	var error := file.get_error()
 	file.close()
 	if error == OK:
-		error = DirAccess.rename_absolute(temporary, SAVE_PATH)
+		error = DirAccess.rename_absolute(temporary, save_path)
 	_show_save_notice("Saved Yard Layout" if error == OK else "Could not save Yard Layout")
 
 
-func _restore_layout() -> void:
-	if not FileAccess.file_exists(SAVE_PATH):
+func _restore_layout(save_path := SAVE_PATH) -> void:
+	if not FileAccess.file_exists(save_path):
 		_show_save_notice("No Yard Layout saved yet")
 		return
-	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var file := FileAccess.open(save_path, FileAccess.READ)
 	if file == null:
 		_show_save_notice("Could not read Yard Layout")
 		return
 	var layout: Variant = file.get_var(false)
 	file.close()
-	if not layout is Dictionary or layout.get("version") not in [1, SAVE_VERSION] or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
+	if not layout is Dictionary or layout.get("version") not in [1, 2, 3, SAVE_VERSION] or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
 		_show_save_notice("Yard Layout is damaged or uses an unsupported version")
 		return
 	var attachments: Dictionary = layout.attachments
@@ -338,6 +362,45 @@ func _restore_layout() -> void:
 				_show_save_notice("Yard Layout contains invalid chest contents")
 				return
 			restored_contents[id] = inventory
+	var crafted_boxes: Variant = layout.get("crafted_boxes", [])
+	if not crafted_boxes is Array:
+		_show_save_notice("Yard Layout contains invalid crafted boxes")
+		return
+	var restored_boxes: Array[Dictionary] = []
+	var box_grid := InventorySlots.new(Vector2i(4, 4))
+	for record in crafted_boxes:
+		if not record is Dictionary:
+			_show_save_notice("Yard Layout contains an invalid crafted box")
+			return
+		var wood_id: Variant = record.get("wood_id")
+		var mass_kg: Variant = record.get("mass_kg")
+		var pose: Variant = record.get("pose")
+		if not wood_id is int or CraftingBench.preview(wood_id).has("error") \
+				or not (mass_kg is float or mass_kg is int) or not is_finite(float(mass_kg)) \
+				or mass_kg <= 0 or not pose is Transform3D or not pose.is_finite():
+			_show_save_notice("Yard Layout contains an invalid crafted box")
+			return
+		var box_inventory := box_grid.restored_copy(record.get("stacks"))
+		if box_inventory == null:
+			_show_save_notice("Yard Layout contains invalid crafted box contents")
+			return
+		restored_boxes.append({
+			"wood_id": wood_id,
+			"mass_kg": mass_kg,
+			"pose": pose,
+			"stacks": box_inventory.stacks,
+		})
+	var crafted_parts: Variant = layout.get("crafted_parts", [])
+	if not crafted_parts is Array:
+		_show_save_notice("Yard Layout contains invalid crafted parts")
+		return
+	var restored_parts: Array[Dictionary] = []
+	for record in crafted_parts:
+		var part := _validate_crafted_part(record)
+		if part.is_empty():
+			_show_save_notice("Yard Layout contains an invalid crafted part")
+			return
+		restored_parts.append(part)
 	if not editor.restore_draft(layout.frame):
 		_show_save_notice("Yard Layout contains an invalid frame")
 		return
@@ -365,11 +428,47 @@ func _restore_layout() -> void:
 		part.transform = attachments[id]
 		if part is CargoChest:
 			part.inventory.stacks = restored_contents[id].stacks
+	for record in restored_parts:
+		var part := CraftingBench.make_part(record.recipe_id, record.materials, record.stats)
+		part.transform = record.pose
+		restored.add_child(part, true)
+	for record in restored_boxes:
+		var box := CraftingBench.make_box(record.wood_id, record.mass_kg)
+		box.inventory.stacks = record.stacks
+		box.transform = record.pose
+		restored.add_child(box, true)
 	player.transform = player_spawn_pose
 	player.reset_motion()
 	building_frame = false
 	_return_to_player()
 	_show_save_notice("Restored Yard Layout")
+
+
+func _validate_crafted_part(record: Variant) -> Dictionary:
+	if not record is Dictionary:
+		return {}
+	var id: Variant = record.get("recipe_id")
+	var materials: Variant = record.get("materials")
+	var pose: Variant = record.get("pose")
+	var mass_kg: Variant = record.get("mass_kg")
+	if not id is String or not materials is Dictionary or not pose is Transform3D or not pose.is_finite():
+		return {}
+	if not (mass_kg is float or mass_kg is int) or not is_finite(float(mass_kg)) or mass_kg <= 0:
+		return {}
+	var recipe: Dictionary = Recipes.RECIPES.get(id, {})
+	if not recipe.has("scene"):
+		return {}
+	var stats := Recipes.preview(id, materials)
+	if stats.has("error") or stats.output_id == Catalog.STORAGE_BOX:
+		return {}
+	# Preserve the part's as-built stats across recipe balance changes.
+	stats.weight_kg = mass_kg
+	if stats.has("engine_power"):
+		var power: Variant = record.get("engine_power")
+		if not (power is float or power is int) or not is_finite(float(power)) or power < 0:
+			return {}
+		stats.engine_power = power
+	return {"recipe_id": id, "materials": materials, "pose": pose, "stats": stats}
 
 
 func _show_save_notice(message: String) -> void:

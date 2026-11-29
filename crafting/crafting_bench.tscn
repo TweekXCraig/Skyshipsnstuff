@@ -40,4 +40,4 @@ position = Vector3(1.9, -0.48, 0)
 mesh = SubResource("Mesh_pad")
 
 [node name="Output" type="Marker3D" parent="."]
-position = Vector3(1.9, -0.155, 0)
+position = Vector3(1.9, -0.48, 0)
