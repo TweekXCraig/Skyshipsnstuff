@@ -4,16 +4,22 @@ const InventorySlots := preload("res://player/inventory_slots.gd")
 var inventory := InventorySlots.new()
 
 
+class Selection extends RefCounted:
+	signal changed
+	var origin: RefCounted
+	var index := -1
+	var quantity := 0
+	var rotated := false
+
+
 class InventoryGrid extends Control:
 	const CELL := 66
 	var inventory: RefCounted
-	var selected := -1
-	var quantity := 0
-	var rotated := false
+	var selection: Selection
 	var hover := Vector2i(-1, -1)
 
 	func _ready() -> void:
-		custom_minimum_size = Vector2(InventorySlots.GRID_SIZE * CELL)
+		selection.changed.connect(queue_redraw)
 		mouse_exited.connect(_clear_hover)
 
 	func _clear_hover() -> void:
@@ -27,44 +33,49 @@ class InventoryGrid extends Control:
 		if not event is InputEventMouseButton or not event.pressed:
 			return
 		var cell := Vector2i((event.position / CELL).floor())
-		if event.button_index == MOUSE_BUTTON_RIGHT and selected != -1:
-			rotated = not rotated
+		if event.button_index == MOUSE_BUTTON_RIGHT and selection.index != -1:
+			selection.rotated = not selection.rotated
 		elif event.button_index == MOUSE_BUTTON_LEFT:
-			if selected == -1:
-				selected = inventory.stack_at(cell)
-				if selected != -1:
-					var stack: Dictionary = inventory.stacks[selected]
-					quantity = ceili(stack.count * 0.5) if event.shift_pressed else stack.count
-					rotated = stack.rotated
-			elif inventory.place(selected, cell, rotated, quantity):
-				selected = -1
+			if selection.index == -1:
+				selection.index = inventory.stack_at(cell)
+				if selection.index != -1:
+					var stack: Dictionary = inventory.stacks[selection.index]
+					selection.origin = inventory
+					selection.quantity = ceili(stack.count * 0.5) if event.shift_pressed else stack.count
+					selection.rotated = stack.rotated
+			elif inventory.place_from(selection.origin, selection.index, cell, selection.rotated, selection.quantity):
+				selection.index = -1
 		else:
 			return
 		hover = cell
-		queue_redraw()
+		selection.changed.emit()
 		accept_event()
 
 	func _draw() -> void:
-		for y in InventorySlots.GRID_SIZE.y:
-			for x in InventorySlots.GRID_SIZE.x:
+		if inventory == null:
+			return
+		for y in inventory.grid_size.y:
+			for x in inventory.grid_size.x:
 				draw_rect(Rect2(Vector2(x, y) * CELL, Vector2.ONE * (CELL - 2)), Color("#213640"))
 		for index in inventory.stacks.size():
 			var stack: Dictionary = inventory.stacks[index]
 			var item: Dictionary = InventorySlots.ITEMS[stack.id]
 			var tint: Color = item.color
-			if index == selected:
+			if selection.origin == inventory and index == selection.index:
 				tint.a = 0.35
 			_draw_stack(stack.cell, inventory.footprint(stack.id, stack.rotated), item.name, stack.count, tint)
-		if selected != -1 and Rect2i(Vector2i.ZERO, InventorySlots.GRID_SIZE).has_point(hover):
-			var stack: Dictionary = inventory.stacks[selected]
-			var valid: bool = inventory.can_place(selected, hover, rotated, quantity)
+		if selection.index != -1 and Rect2i(Vector2i.ZERO, inventory.grid_size).has_point(hover):
+			var stack: Dictionary = selection.origin.stacks[selection.index]
+			var valid: bool = inventory.can_place_from(selection.origin, selection.index, hover, selection.rotated, selection.quantity)
 			var target: int = inventory.stack_at(hover)
 			var tint := Color("#a1efc4") if valid else Color("#fa9b91")
-			if target != -1 and target != selected and inventory.stacks[target].id == stack.id:
+			var same_stack := selection.origin == inventory and target == selection.index
+			if target != -1 and not same_stack and inventory.stacks[target].id == stack.id:
 				var destination: Dictionary = inventory.stacks[target]
-				_draw_stack(destination.cell, inventory.footprint(destination.id, destination.rotated), "Merge", quantity, tint)
+				_draw_stack(destination.cell, inventory.footprint(destination.id, destination.rotated), "Merge", selection.quantity, tint)
 			else:
-				_draw_stack(hover, inventory.footprint(stack.id, rotated), InventorySlots.ITEMS[stack.id].name, quantity, tint)
+				_draw_stack(hover, inventory.footprint(stack.id, selection.rotated), InventorySlots.ITEMS[stack.id].name, selection.quantity, tint)
+
 
 	func _draw_stack(cell: Vector2i, footprint: Vector2i, label: String, count: int, tint: Color) -> void:
 		var rect := Rect2(Vector2(cell * CELL) + Vector2.ONE * 2, Vector2(footprint * CELL) - Vector2.ONE * 6)
@@ -76,6 +87,9 @@ class InventoryGrid extends Control:
 
 
 var grid: InventoryGrid
+var storage_grid: InventoryGrid
+var storage_column: VBoxContainer
+var selection := Selection.new()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -103,21 +117,41 @@ func _ready() -> void:
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 12)
 	panel.add_child(content)
-	var title := Label.new()
-	title.text = "Inventory"
-	title.add_theme_font_size_override("font_size", 28)
-	content.add_child(title)
-	grid = InventoryGrid.new()
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 22)
+	content.add_child(columns)
+	storage_column = VBoxContainer.new()
+	columns.add_child(storage_column)
+	storage_grid = _add_grid(storage_column, "Box", Vector2i(4, 4))
+	var player_column := VBoxContainer.new()
+	columns.add_child(player_column)
+	grid = _add_grid(player_column, "Inventory", inventory.grid_size)
 	grid.inventory = inventory
-	grid.clip_contents = true
-	content.add_child(grid)
 	var hint := Label.new()
-	hint.text = "Click to pick up or place  •  Right-click to rotate\nShift-click to split  •  I / Esc to close"
+	hint.text = "Click to pick up or place    Right-click to rotate\nShift-click to split    I / Esc to close"
 	content.add_child(hint)
 	hide()
 
 
-func open() -> void:
-	grid.selected = -1
-	grid.queue_redraw()
+func _add_grid(column: VBoxContainer, caption: String, dimensions: Vector2i) -> InventoryGrid:
+	var title := Label.new()
+	title.text = caption
+	title.add_theme_font_size_override("font_size", 24)
+	column.add_child(title)
+	var result := InventoryGrid.new()
+	result.selection = selection
+	result.custom_minimum_size = Vector2(dimensions * InventoryGrid.CELL)
+	result.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	result.clip_contents = true
+	column.add_child(result)
+	return result
+
+
+func open(storage: RefCounted = null) -> void:
+	selection.index = -1
+	selection.origin = null
+	storage_grid.inventory = storage
+	storage_column.visible = storage != null
+	grid._clear_hover()
+	storage_grid._clear_hover()
 	show()

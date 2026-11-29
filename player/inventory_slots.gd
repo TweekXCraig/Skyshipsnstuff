@@ -1,6 +1,5 @@
 extends RefCounted
 
-const GRID_SIZE := Vector2i(6, 5)
 const STACK_LIMIT := 50
 const ITEMS := {
 	"timber": {"name": "Timber", "color": Color("#e5b588"), "size": Vector2i(3, 1)},
@@ -10,6 +9,11 @@ const ITEMS := {
 
 # Store one record per stack. Its footprint determines every occupied cell.
 var stacks: Array[Dictionary] = []
+var grid_size: Vector2i
+
+
+func _init(dimensions := Vector2i(6, 5)) -> void:
+	grid_size = dimensions
 
 
 func footprint(id: String, rotated: bool) -> Vector2i:
@@ -27,7 +31,7 @@ func stack_at(cell: Vector2i) -> int:
 
 func fits(id: String, cell: Vector2i, rotated: bool, ignore := -1) -> bool:
 	var area := Rect2i(cell, footprint(id, rotated))
-	if not Rect2i(Vector2i.ZERO, GRID_SIZE).encloses(area):
+	if not Rect2i(Vector2i.ZERO, grid_size).encloses(area):
 		return false
 	for index in stacks.size():
 		var stack := stacks[index]
@@ -46,8 +50,8 @@ func add(id: String, quantity: int) -> int:
 			var accepted := mini(remaining, STACK_LIMIT - int(stack.count))
 			stack.count += accepted
 			remaining -= accepted
-	for y in GRID_SIZE.y:
-		for x in GRID_SIZE.x:
+	for y in grid_size.y:
+		for x in grid_size.x:
 			if remaining == 0:
 				return quantity
 			var cell := Vector2i(x, y)
@@ -60,31 +64,37 @@ func add(id: String, quantity: int) -> int:
 	return quantity - remaining
 
 
-func can_place(source: int, cell: Vector2i, rotated: bool, quantity: int) -> bool:
-	if not Rect2i(Vector2i.ZERO, GRID_SIZE).has_point(cell):
+func can_place_from(origin: RefCounted, source: int, cell: Vector2i, rotated: bool, quantity: int) -> bool:
+	if not Rect2i(Vector2i.ZERO, grid_size).has_point(cell):
 		return false
-	var stack := stacks[source]
+	var stack: Dictionary = origin.stacks[source]
+	if quantity <= 0 or quantity > stack.count:
+		return false
 	var target := stack_at(cell)
-	if target != -1 and target != source and stacks[target].id == stack.id:
+	var same_stack := origin == self and target == source
+	if target != -1 and not same_stack and stacks[target].id == stack.id:
 		return stacks[target].count < STACK_LIMIT
-	return fits(stack.id, cell, rotated, source if quantity == stack.count else -1)
+	return fits(stack.id, cell, rotated, source if origin == self and quantity == stack.count else -1)
 
 
-func place(source: int, cell: Vector2i, rotated: bool, quantity: int) -> bool:
-	var stack := stacks[source]
-	if quantity <= 0 or quantity > stack.count or not can_place(source, cell, rotated, quantity):
+## Move between grids only after validating the destination. Partial merges leave the remainder at the source.
+func place_from(origin: RefCounted, source: int, cell: Vector2i, rotated: bool, quantity: int) -> bool:
+	if not can_place_from(origin, source, cell, rotated, quantity):
 		return false
+	var stack: Dictionary = origin.stacks[source]
 	var target := stack_at(cell)
-	if target != -1 and target != source and stacks[target].id == stack.id:
-		var moved := mini(quantity, STACK_LIMIT - int(stacks[target].count))
+	var same_stack := origin == self and target == source
+	var moved := quantity
+	if target != -1 and not same_stack and stacks[target].id == stack.id:
+		moved = mini(quantity, STACK_LIMIT - int(stacks[target].count))
 		stacks[target].count += moved
-		stack.count -= moved
-		if stack.count == 0:
-			stacks.remove_at(source)
-	elif quantity == stack.count:
+	elif origin == self and quantity == stack.count:
 		stack.cell = cell
 		stack.rotated = rotated
+		return true
 	else:
-		stack.count -= quantity
 		stacks.append({"id": stack.id, "count": quantity, "cell": cell, "rotated": rotated})
+	stack.count -= moved
+	if stack.count == 0:
+		origin.stacks.remove_at(source)
 	return true

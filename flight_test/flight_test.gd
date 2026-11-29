@@ -4,6 +4,7 @@ const INTERACTION_DISTANCE := 12.0
 const SAVE_PATH := "user://yard-layout.save"
 const SAVE_VERSION := 1
 const MaterialPickup := preload("res://player/material_pickup.gd")
+const StorageBox := preload("res://tools/storage_box.gd")
 var interaction_requested := false
 var building_frame := false
 var materialized_frame
@@ -78,6 +79,12 @@ func _physics_process(_delta: float) -> void:
 	query.collision_mask = (3 if materialized_frame != null else 1) | MaterialPickup.PICKUP_LAYER
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
+	if in_reach and hit.collider is StorageBox:
+		readout.text = "E  Open storage box"
+		if interaction_requested:
+			_open_inventory(hit.collider.inventory)
+		interaction_requested = false
+		return
 	if in_reach and hit.collider is MaterialPickup:
 		var pickup: MaterialPickup = hit.collider
 		readout.text = "E  Pick up %s × %d" % [pickup.item_name(), pickup.quantity]
@@ -143,14 +150,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_return_to_player()
 		return
 	if inventory_key and not editor.visible and (materialized_frame == null or not materialized_frame.is_piloted):
-		interaction_requested = false
-		save_notice_until = 0
-		player.reset_motion()
-		player.set_physics_process(false)
-		part_tools.set_active(false)
-		reticle.hide()
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		inventory_panel.open()
+		_open_inventory()
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.physical_keycode in [KEY_K, KEY_L]:
 		if not editor.visible and (materialized_frame == null or not materialized_frame.is_piloted):
@@ -186,6 +186,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			materialized_frame.steer_with_mouse(event.screen_relative)
 		else:
 			player.look_with_mouse(event.relative)
+
+
+func _open_inventory(storage: RefCounted = null) -> void:
+	interaction_requested = false
+	save_notice_until = 0
+	player.reset_motion()
+	player.set_physics_process(false)
+	part_tools.set_active(false)
+	reticle.hide()
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	inventory_panel.open(storage)
 
 
 func _materialize_frame() -> void:

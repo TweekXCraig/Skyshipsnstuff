@@ -44,6 +44,11 @@ Left-click a stack to pick it up in the grid, right-click to rotate it,
 then left-click to place or merge it. Shift-click picks up half a stack.
 **I** or **Esc** closes the panel. Inventory is kept for the current run.
 
+Aim at the stationary box beside the shipyard and press **E** to open its
+empty **4 × 4** grid on the left, with your inventory on the right.
+Use the same stack controls to transfer items between the two grids.
+Box contents remain available when you close and reopen it during the run.
+
 ### Ship mass and lift
 
 The HUD shows total mass, the **1,000 kg** lift rating, and remaining

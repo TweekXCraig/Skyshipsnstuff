@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/storage_box.gd" id="1_storage"]
+
+[sub_resource type="StandardMaterial3D" id="Material_case"]
+albedo_color = Color(0.38, 0.24, 0.15, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_lid"]
+albedo_color = Color(0.64, 0.45, 0.26, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_case"]
+material = SubResource("Material_case")
+size = Vector3(1.3, 0.68, 0.85)
+
+[sub_resource type="BoxMesh" id="Mesh_lid"]
+material = SubResource("Material_lid")
+size = Vector3(1.36, 0.12, 0.91)
+
+[sub_resource type="BoxShape3D" id="Shape_box"]
+size = Vector3(1.36, 0.8, 0.91)
+
+[node name="StorageBox" type="StaticBody3D"]
+script = ExtResource("1_storage")
+
+[node name="Case" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.06, 0)
+mesh = SubResource("Mesh_case")
+
+[node name="Lid" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.34, 0)
+mesh = SubResource("Mesh_lid")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape_box")
