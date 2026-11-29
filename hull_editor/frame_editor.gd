@@ -272,8 +272,27 @@ func _draw_frame(lines: ImmediateMesh, thickness: float, show_handles: bool, fra
 				_handle(lines, pos, {"kind":"point", "i":i, "j":j, "side":side}, SELECTED_COLOR if active else POINT_COLOR)
 
 
-## Build the solid frame at 2x scale, with box colliders for beams and convex deck colliders.
-## The caller adds the returned body to the scene.
+## Validate a saved draft before replacing the current layout.
+func restore_draft(layout: Array) -> bool:
+	if layout.size() < 2 or layout.size() > MAX_BAYS + 1:
+		return false
+	if not layout[0] is Array or layout[0].size() < 2 or layout[0].size() > MAX_TIERS + 1:
+		return false
+	for row in layout:
+		if not row is Array or row.size() != layout[0].size():
+			return false
+		for point in row:
+			if not point is Vector3 or not point.is_finite():
+				return false
+	var previous := stations
+	stations = layout.duplicate(true)
+	if not _valid():
+		stations = previous
+		return false
+	return true
+
+
+## Build the solid frame at 2x scale. The caller adds it to the scene.
 func build_physical_frame() -> RigidBody3D:
 	var surface := StandardMaterial3D.new()
 	surface.albedo_color = Color(0.55, 0.36, 0.2)

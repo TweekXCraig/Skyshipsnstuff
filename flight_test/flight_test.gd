@@ -1,9 +1,16 @@
 extends Node3D
 
 const INTERACTION_DISTANCE := 12.0
+const SAVE_PATH := "user://yard-layout.save"
+const SAVE_VERSION := 1
 var interaction_requested := false
 var building_frame := false
 var materialized_frame
+var yard_parts: Dictionary = {}
+var part_spawn_poses: Dictionary = {}
+var player_spawn_pose: Transform3D
+var save_notice_until := 0
+var save_notice := ""
 
 @onready var shipyard: StaticBody3D = $Shipyard
 @onready var editor = $Shipyard/ShipSpawn/FrameEditor
@@ -16,6 +23,11 @@ var materialized_frame
 
 
 func _ready() -> void:
+	player_spawn_pose = player.transform
+	for child in get_children():
+		if child is PlaceablePart:
+			yard_parts[String(child.name)] = child
+			part_spawn_poses[child] = child.transform
 	_return_to_player()
 
 
@@ -32,10 +44,11 @@ func _return_to_player() -> void:
 		controls.text += "     E  Edit frame"
 	else:
 		controls.text += "     E  Use helm"
+	controls.text += "     Ctrl+K Save / Ctrl+L Restore"
 
 
 func _physics_process(_delta: float) -> void:
-	if editor.visible:
+	if editor.visible or building_frame:
 		return
 	if materialized_frame != null and materialized_frame.is_piloted:
 		if interaction_requested:
@@ -91,10 +104,19 @@ func _process(delta: float) -> void:
 		readout.text = "Building frame…" if building_frame else editor.status()
 	elif materialized_frame != null and materialized_frame.is_piloted:
 		_update_flight_camera(1.0 - exp(-6.0 * delta))
+	elif building_frame or Time.get_ticks_msec() < save_notice_until:
+		readout.text = save_notice
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if building_frame:
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.ctrl_pressed and event.physical_keycode in [KEY_K, KEY_L]:
+		if not editor.visible and (materialized_frame == null or not materialized_frame.is_piloted):
+			if event.physical_keycode == KEY_K:
+				_save_layout()
+			else:
+				_restore_layout()
 		return
 	if editor.visible:
 		if event.is_action_pressed("interact"):
@@ -129,6 +151,87 @@ func _materialize_frame() -> void:
 	building_frame = false
 	_return_to_player()
 	readout.text = "Frame created. Fit a helm to a deck to steer."
+
+
+func _save_layout() -> void:
+	if materialized_frame == null:
+		_show_save_notice("Create a frame before saving")
+		return
+	var attachments := {}
+	for id in yard_parts:
+		var part: PlaceablePart = yard_parts[id]
+		if part.get_parent() == materialized_frame:
+			attachments[id] = part.transform
+	# Finish writing the temporary file before replacing the previous save.
+	var temporary := SAVE_PATH + ".tmp"
+	var file := FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		_show_save_notice("Could not open the layout for saving")
+		return
+	file.store_var({"version": SAVE_VERSION, "frame": editor.stations, "attachments": attachments})
+	file.flush()
+	var error := file.get_error()
+	file.close()
+	if error == OK:
+		error = DirAccess.rename_absolute(temporary, SAVE_PATH)
+	_show_save_notice("Saved Yard Layout" if error == OK else "Could not save Yard Layout")
+
+
+func _restore_layout() -> void:
+	if not FileAccess.file_exists(SAVE_PATH):
+		_show_save_notice("No Yard Layout saved yet")
+		return
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	if file == null:
+		_show_save_notice("Could not read Yard Layout")
+		return
+	var layout: Variant = file.get_var(false)
+	file.close()
+	if not layout is Dictionary or layout.get("version") != SAVE_VERSION or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
+		_show_save_notice("Yard Layout is damaged or uses an unsupported version")
+		return
+	var attachments: Dictionary = layout.attachments
+	for id in attachments:
+		var pose: Variant = attachments[id]
+		if not yard_parts.has(id) or not pose is Transform3D or not pose.is_finite():
+			_show_save_notice("Yard Layout contains an unknown part or invalid pose")
+			return
+	if not editor.restore_draft(layout.frame):
+		_show_save_notice("Yard Layout contains an invalid frame")
+		return
+
+	building_frame = true
+	interaction_requested = false
+	part_tools.set_active(false)
+	player.set_physics_process(false)
+	_show_save_notice("Restoring Yard Layout")
+	await get_tree().process_frame
+	var restored: RigidBody3D = await editor.build_physical_frame()
+	for id in yard_parts:
+		var part: PlaceablePart = yard_parts[id]
+		if part.get_parent() != self:
+			part.reparent(self, false)
+		part.transform = part_spawn_poses[part]
+	if materialized_frame != null:
+		materialized_frame.get_parent().remove_child(materialized_frame)
+		materialized_frame.queue_free()
+	materialized_frame = restored
+	$Shipyard/MaterializationPoint.add_child(restored)
+	for id in attachments:
+		var part: PlaceablePart = yard_parts[id]
+		part.reparent(restored, false)
+		part.transform = attachments[id]
+	player.transform = player_spawn_pose
+	player.velocity = Vector3.ZERO
+	building_frame = false
+	_return_to_player()
+	_show_save_notice("Restored Yard Layout")
+
+
+func _show_save_notice(message: String) -> void:
+	save_notice = message
+	readout.text = message
+	save_notice_until = Time.get_ticks_msec() + 1800
 
 
 func _board_frame(helm: PlaceablePart) -> void:

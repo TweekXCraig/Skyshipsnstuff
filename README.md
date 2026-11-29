@@ -34,6 +34,14 @@ Use **W/S** for thrust, **A/D** for yaw, the **mouse** for pitch and roll, and
 stabilization. Attached engines supply thrust. Press **E** again to leave the helm
 and return to floating controls.
 
+### Save and restore a ship
+
+While in character mode, press **Ctrl+K** to save the current ship to **Yard
+Layout**, the single local save slot. Press **Ctrl+L** to restore it, including
+after restarting the game. Restoring replaces the current ship with the
+saved frame and fitted parts at the shipyard and returns you to the launch
+platform. Loose props return to their starting positions.
+
 ### Move and place parts
 
 Use **1-4** or the mouse wheel to select a tool while floating. **2** is
