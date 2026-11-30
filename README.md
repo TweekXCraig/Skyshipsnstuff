@@ -1,5 +1,8 @@
 # Skyshipsnstuff
 
+Start with the [project handoff](PROJECT-HANDOFF.md) for the documentation
+index, code entry points, and current roadmap priorities.
+
 Open `project.godot` in Godot 4 and press F6 from the flight test scene or F5 from anywhere.
 
 ## Current playtest: shipyard frame editor
