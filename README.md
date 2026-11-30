@@ -5,7 +5,7 @@ or press **Esc** again to resume. **Settings** is a placeholder, and
 **Exit game** closes the game. In inventory or the frame editor, **Esc**
 closes that screen first.
 
-The game starts in a 1920 × 1080 window with a 60 FPS cap and VSync off.
+The game starts in a 1280 × 720 window with a 60 FPS cap and VSync off.
 
 Start with the [project handoff](PROJECT-HANDOFF.md) for the documentation
 index, code entry points, and current roadmap priorities.
@@ -66,6 +66,20 @@ move it, and **E** opens it again once fitted.
 Saving the ship also saves each fitted chest's stacks, including their
 positions and rotations. Restored contents are exempt from the lift budget.
 
+### Learn a schematic
+
+Open the stationary box by the shipyard with **E** and drag the **Small
+Lamp Schematic** into your inventory. Schematics take **2 × 2** cells.
+Right-click it in your inventory and choose **Learn**. The schematic is
+consumed and the bench unlocks **Small Lamp**, which takes two wood and
+two metal. Learned recipes and the player's integer knowledge balance
+survive restarts in the player progression save. The knowledge balance
+is available to gameplay code for future rewards and research.
+
+To stock a stationary chest, set **Starting Items** in the Inspector
+using catalog item IDs and quantities. A learned schematic is skipped
+when the chest is stocked on launch.
+
 ### Ship mass and lift
 
 The HUD shows total mass, the **1,000 kg** lift rating, and remaining
@@ -110,6 +124,21 @@ Release with right-click to carry your momentum into a jump
 or landing. Two posts on the far-left side of the launch platform let
 you hook the farther post from the side and swing behind the nearer one.
 
+### Reusable islands
+
+The three separate scenes under `world/islands/` can be dropped into a
+Godot level independently. Each has terrain collision and an arrival
+marker. They are currently standalone scenes.
+
+| Scene | Landmark |
+| --- | --- |
+| [Mossbell Hollow](world/islands/mossbell_hollow.tscn) | Woodland trail and ruined courtyard |
+| [Cinderhook Reach](world/islands/cinderhook_reach.tscn) | Twin outcrops and a walkable timber bridge |
+| [Silverwake Crown](world/islands/silverwake_crown.tscn) | Rising trail to a sky-core shrine |
+
+Keep each terrain OBJ and MTL together. When moving a referenced GLB, use
+Godot's FileSystem dock and reopen the affected scene to check its references.
+
 ### First cargo route
 
 Fly about 400 m straight ahead from the shipyard toward the **DELIVERY**
@@ -148,7 +177,9 @@ approximately 229°/s yaw. Wings also contribute their normal fitted mass.
 ### Move and place parts
 
 Use **1-4** or the mouse wheel to select a tool in character mode. **2** is
-**Move / Place**. Survey, Repair, and Salvage are placeholders. Aim at the
+**Move / Place**. Survey and Repair are placeholders. Select **4** and hold
+left-click to fire a red Salvage pulse every half-second. It splashes
+against solid surfaces or breaks into sparks after 4 m. Aim at the
 orange test part on the launch platform and left-click to pick it up.
 The original stays visible at its current location while a translucent red
 preview follows the crosshair up to 4 m ahead. The preview retracts against

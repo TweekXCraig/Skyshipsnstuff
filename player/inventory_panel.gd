@@ -3,7 +3,11 @@ extends Control
 const InventorySlots := preload("res://player/inventory_slots.gd")
 const Recipes := preload("res://crafting/recipes.gd")
 const Catalog := preload("res://crafting/item_catalog.gd")
+const PlayerProgression := preload("res://player/player_progression.gd")
 var inventory := InventorySlots.new()
+var progression: PlayerProgression
+var learn_menu: PopupMenu
+var pending_schematic := 0
 
 
 class Selection extends RefCounted:
@@ -15,10 +19,12 @@ class Selection extends RefCounted:
 
 
 class InventoryGrid extends Control:
+	signal schematic_menu_requested(id: int)
 	const CELL := 66
 	var inventory: RefCounted
 	var selection: Selection
 	var crafting_drag := false
+	var can_learn := false
 	var hover := Vector2i(-1, -1)
 
 	func _ready() -> void:
@@ -47,6 +53,12 @@ class InventoryGrid extends Control:
 		var cell := Vector2i((event.position / CELL).floor())
 		if event.button_index == MOUSE_BUTTON_RIGHT and selection.index != -1:
 			selection.rotated = not selection.rotated
+		elif event.button_index == MOUSE_BUTTON_RIGHT and can_learn:
+			var index: int = inventory.stack_at(cell)
+			if index != -1:
+				var id: int = inventory.stacks[index].id
+				if Catalog.ITEMS[id].type == "schematic":
+					schematic_menu_requested.emit(id)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if selection.index == -1:
 				selection.index = inventory.stack_at(cell)
@@ -64,13 +76,13 @@ class InventoryGrid extends Control:
 		accept_event()
 
 	func _get_drag_data(at_position: Vector2) -> Variant:
-		if not crafting_drag:
-			return null
 		var index: int = inventory.stack_at(Vector2i((at_position / CELL).floor()))
 		if index == -1:
 			return null
 		var id: int = inventory.stacks[index].id
 		var item: Dictionary = Catalog.ITEMS[id]
+		if not crafting_drag and item.type != "schematic":
+			return null
 		selection.index = -1
 		selection.origin = null
 		selection.changed.emit()
@@ -78,7 +90,18 @@ class InventoryGrid extends Control:
 		preview.text = item.name
 		preview.add_theme_color_override("font_color", item.color)
 		set_drag_preview(preview)
-		return {"inventory": inventory, "item_id": id}
+		return {"inventory": inventory, "item_id": id, "schematic_index": index if not crafting_drag else -1}
+
+	func _can_drop_data(at_position: Vector2, data: Variant) -> bool:
+		if crafting_drag or not data is Dictionary or data.get("schematic_index", -1) < 0:
+			return false
+		var cell := Vector2i((at_position / CELL).floor())
+		return inventory.can_place_from(data.inventory, data.schematic_index, cell, false, 1)
+
+	func _drop_data(at_position: Vector2, data: Variant) -> void:
+		var cell := Vector2i((at_position / CELL).floor())
+		if inventory.place_from(data.inventory, data.schematic_index, cell, false, 1):
+			selection.changed.emit()
 
 
 	func _draw() -> void:
@@ -150,6 +173,9 @@ var stacks_before_reservation: Array[Dictionary] = []
 var inventory_hint: Label
 
 func _ready() -> void:
+	learn_menu = PopupMenu.new()
+	add_child(learn_menu)
+	learn_menu.id_pressed.connect(_learn_selected)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim := ColorRect.new()
@@ -221,11 +247,43 @@ func _ready() -> void:
 	columns.add_child(player_column)
 	grid = _add_grid(player_column, "Inventory", inventory.grid_size)
 	grid.inventory = inventory
+	grid.can_learn = true
+	grid.schematic_menu_requested.connect(_show_schematic_menu)
 	inventory_hint = Label.new()
 	inventory_hint.text = "Click to pick up or place    Right-click to rotate\nShift-click to split    I / Esc to close"
 	content.add_child(inventory_hint)
 	visibility_changed.connect(_return_materials_when_closed)
 	hide()
+
+
+func _show_schematic_menu(id: int) -> void:
+	pending_schematic = id
+	var recipe_id_to_learn: String = Catalog.ITEMS[id].recipe_id
+	learn_menu.clear()
+	var known := progression.is_recipe_unlocked(recipe_id_to_learn)
+	learn_menu.add_item("Already learned" if known else "Learn", 0)
+	learn_menu.set_item_disabled(0, known)
+	learn_menu.popup(Rect2i(Vector2i(get_viewport().get_mouse_position()), Vector2i.ZERO))
+
+
+func _learn_selected(_option: int) -> void:
+	if not visible or pending_schematic == 0:
+		return
+	var id := pending_schematic
+	pending_schematic = 0
+	var recipe_id_to_learn: String = Catalog.ITEMS[id].recipe_id
+	if inventory.count_item(id) < 1:
+		return
+	# Save the unlock before consuming the schematic so a write failure leaves the item available.
+	var result := progression.unlock_recipe(recipe_id_to_learn)
+	if result == ERR_ALREADY_EXISTS:
+		return
+	if result != OK:
+		inventory_hint.text = "Could not save schematic. The item is still in your inventory."
+		return
+	inventory.consume({id: 1})
+	inventory_hint.text = "Learned " + Catalog.ITEMS[Recipes.RECIPES[recipe_id_to_learn].output_id].name
+	selection.changed.emit()
 
 
 func _add_grid(column: VBoxContainer, caption: String, dimensions: Vector2i) -> InventoryGrid:
@@ -269,10 +327,14 @@ func open_crafting() -> void:
 	inventory_hint.text = "Drag materials into slots    Click a filled slot to clear    I / Esc to close"
 	schematic_column.show()
 	crafting_column.show()
+	for button in schematic_buttons.get_buttons():
+		button.visible = progression.is_recipe_unlocked(button.get_meta("recipe_id"))
 	_select_recipe("recipe.storage_box")
 
 
 func _select_recipe(id: String) -> void:
+	if not progression.is_recipe_unlocked(id):
+		return
 	_release_materials()
 	recipe_id = id
 	craft_feedback.text = ""

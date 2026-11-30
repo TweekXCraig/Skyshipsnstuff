@@ -8,10 +8,13 @@ const CANVAS := 3001
 const STORAGE_BOX := 4000
 const ENGINE := 5000
 const WING := 6000
+const SMALL_LAMP := 4010
+const SMALL_LAMP_SCHEMATIC := 8000
+const SCHEMATIC_SIZE := Vector2i(2, 2)
 
 # IDs are permanent. 1–999: legacy, 1000–1999: wood, 2000–2999: metal,
 # 3000–3999: ingredients, 4000–4999: general parts, 5000–5999: engines,
-# 6000–6999: wings, 7000–7999: cannons. Zero is reserved.
+# 6000-6999: wings, 7000-7999: cannons, 8000-8999: schematics. Zero is reserved.
 const LEGACY_IDS := {"timber": PINE, "iron": 1, "crystal": SKY_CRYSTAL}
 const ITEMS := {
 	1: {"key": "legacy.iron_ore", "name": "Iron Ore", "type": "legacy", "status": "legacy", "size": Vector2i(2, 2), "stack_limit": 50, "color": Color("#b8cadb")},
@@ -36,8 +39,10 @@ const ITEMS := {
 	4004: {"key": "part.helm", "name": "Helm", "type": "part", "status": "planned", "delivery": "world"},
 	4005: {"key": "part.assembly_station", "name": "Assembly Station", "type": "part", "status": "planned", "delivery": "world"},
 	4006: {"key": "part.ship_frame", "name": "Ship Frame", "type": "part", "status": "planned", "delivery": "world"},
+	4010: {"key": "part.small_lamp", "name": "Small Lamp", "type": "part", "delivery": "world"},
 	5000: {"key": "part.engine", "name": "Engine", "type": "part", "status": "planned", "delivery": "world"},
 	6000: {"key": "part.wing", "name": "Wing", "type": "part", "status": "planned", "delivery": "world"},
+	8000: {"key": "schematic.small_lamp", "name": "Small Lamp Schematic", "type": "schematic", "recipe_id": "recipe.small_lamp", "stack_limit": 1, "color": Color("#a7c7f5")},
 }
 
 

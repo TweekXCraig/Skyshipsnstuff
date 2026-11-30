@@ -34,6 +34,8 @@ func restored_copy(data: Variant) -> RefCounted:
 
 
 func footprint(id: int, rotated: bool) -> Vector2i:
+	if Catalog.ITEMS[id].type == "schematic":
+		return Catalog.SCHEMATIC_SIZE
 	var size: Vector2i = Catalog.ITEMS[id].size
 	return Vector2i(size.y, size.x) if rotated else size
 

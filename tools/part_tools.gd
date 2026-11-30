@@ -1,9 +1,12 @@
 extends Node3D
 
 const WingPart := preload("res://tools/wing_part.gd")
+const SalvagePulse := preload("res://tools/salvage_pulse.gd")
 
 const TOOL_NAMES := ["Survey", "Move / Place", "Repair", "Salvage"]
 const MOVE_TOOL := 1
+const SALVAGE_TOOL := 3
+const SALVAGE_INTERVAL := 0.5
 const PART_LAYER := 2
 const SURFACE_LAYER := 1
 const SURFACE_GAP := 0.015
@@ -18,9 +21,14 @@ var engine_rotation := 0.0
 var carry_shape := SphereShape3D.new()
 var preview_material := StandardMaterial3D.new()
 var preview := MeshInstance3D.new()
+var salvage_pulse := SalvagePulse.new()
+var salvage_requested := false
+var salvage_held := false
+var salvage_cooldown := 0.0
 
 
 func _ready() -> void:
+	add_child(salvage_pulse)
 	preview_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	preview_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	preview.material_override = preview_material
@@ -49,12 +57,19 @@ func set_active(active: bool) -> void:
 
 func cancel() -> void:
 	click_requested = false
+	salvage_requested = false
+	salvage_held = false
+	salvage_cooldown = 0.0
 	engine_rotation = 0.0
 	carried = null
 	preview.hide()
 
 
 func handle_event(event: InputEvent) -> bool:
+	if selected == SALVAGE_TOOL and event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		salvage_held = event.pressed
+		salvage_requested = salvage_requested or event.pressed
+		return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_R and carried is EnginePart:
 			engine_rotation = fposmod(engine_rotation + deg_to_rad(15.0), TAU)
@@ -92,7 +107,10 @@ func _update_toolbar() -> void:
 		slot.add_theme_stylebox_override("panel", style)
 
 
-func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D, reach: float) -> String:
+func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D, reach: float, delta: float) -> String:
+	if selected == SALVAGE_TOOL:
+		_update_salvage(camera, player, delta)
+		return "LMB  Salvage pulse"
 	if selected != MOVE_TOOL:
 		return "%s · Placeholder" % TOOL_NAMES[selected]
 	if is_instance_valid(carried):
@@ -119,6 +137,21 @@ func update_target(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3
 			return "LMB  Pick up engine (%.0f N)" % hit.collider.engine_power
 		return "LMB  Pick up part"
 	return ""
+
+
+func _update_salvage(camera: Camera3D, player: CollisionObject3D, delta: float) -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		salvage_held = false
+		salvage_requested = false
+		return
+	salvage_cooldown -= delta
+	salvage_held = salvage_held and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	if salvage_requested or (salvage_held and salvage_cooldown <= 0.0):
+		var aim := -camera.global_basis.z.normalized()
+		var origin := player.global_position + player.global_basis * Vector3(0.44, 0.3, -0.35)
+		salvage_pulse.fire(origin, aim, SURFACE_LAYER | PlaceablePart.SOLID_LAYER)
+		salvage_cooldown = SALVAGE_INTERVAL
+	salvage_requested = false
 
 
 func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: RigidBody3D) -> String:

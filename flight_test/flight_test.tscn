@@ -251,6 +251,7 @@ position = Vector3(0, 1.4, 2)
 
 [node name="StorageBox" parent="." instance=ExtResource("10_storage")]
 position = Vector3(-2.65, 0.9, 1.5)
+starting_items = Dictionary[int, int]({8000: 1})
 
 [node name="CargoChest" parent="." instance=ExtResource("11_chest")]
 position = Vector3(-1.9, 0.825, 4.6)

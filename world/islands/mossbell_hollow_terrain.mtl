@@ -1,0 +1,53 @@
+newmtl Grass0
+Kd 0.4588 0.5255 0.2824
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Grass1
+Kd 0.4863 0.5765 0.3176
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Grass2
+Kd 0.3922 0.4706 0.2588
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Grass3
+Kd 0.5569 0.6078 0.3333
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Rock0
+Kd 0.3255 0.4 0.3608
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Rock1
+Kd 0.2824 0.3373 0.3059
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Rock2
+Kd 0.3843 0.451 0.4118
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Rock3
+Kd 0.2627 0.3137 0.2941
+Ks 0 0 0
+Ns 1
+illum 1
+
+newmtl Trail
+Kd 0.7725 0.6784 0.4706
+Ks 0 0 0
+Ns 1
+illum 1

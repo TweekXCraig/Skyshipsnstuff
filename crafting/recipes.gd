@@ -3,6 +3,16 @@ extends RefCounted
 const Catalog := preload("res://crafting/item_catalog.gd")
 
 const RECIPES := {
+	"recipe.small_lamp": {
+		"station": "bench",
+		"output_id": Catalog.SMALL_LAMP,
+		"scene": preload("res://tools/small_lamp.tscn"),
+		"requires_learning": true,
+		"slots": [
+			{"key": "housing", "quantity": 2, "category": "metal"},
+			{"key": "base", "quantity": 2, "category": "wood"},
+		],
+	},
 	"recipe.storage_box": {
 		"station": "bench",
 		"output_id": Catalog.STORAGE_BOX,

@@ -4,6 +4,8 @@ const MOUSE_SENSITIVITY := 0.003
 const FLOAT_SPEED := 8.0
 const COLLISION_LAYER := 32
 const Grapple := preload("res://player/grapple.gd")
+const PlayerProgression := preload("res://player/player_progression.gd")
+var progression := PlayerProgression.new()
 
 @export_range(0.1, 2.0, 0.01) var gravity_scale := 0.85
 @export var move_speed := 6.0

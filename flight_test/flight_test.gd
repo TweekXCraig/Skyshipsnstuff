@@ -44,6 +44,10 @@ var save_notice := ""
 
 
 func _ready() -> void:
+	inventory_panel.progression = player.progression
+	for box in get_tree().get_nodes_in_group("stationary_storage"):
+		if is_ancestor_of(box) and box is StorageBox:
+			box.populate_starting_items(player.progression)
 	# Each run rewards the first successful transfer into the delivery chest.
 	$DeliveryPlatform/DeliveryChest.inventory.received_transfer.connect(_complete_delivery, CONNECT_ONE_SHOT)
 	interaction_ray.exclude = [player.get_rid()]
@@ -93,12 +97,12 @@ func _update_character_controls() -> void:
 
 
 ## Consume world interaction requests during physics so they use the current collision state.
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if inventory_panel.visible:
 		# Run the bench's output overlap query in the physics step.
 		if inventory_panel.craft_requested:
 			inventory_panel.craft_requested = false
-			var crafted: bool = $CraftingBench.craft_reserved(inventory_panel.recipe_id, inventory_panel.materials)
+			var crafted: bool = player.progression.is_recipe_unlocked(inventory_panel.recipe_id) and $CraftingBench.craft_reserved(inventory_panel.recipe_id, inventory_panel.materials)
 			inventory_panel.complete_craft("Part crafted" if crafted else "Output pad is blocked", crafted)
 		return
 	if editor.visible or building_frame:
@@ -114,7 +118,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	# Give the Move tool first chance at the click. Grapple assist is the fallback when nothing was or became carried.
 	var was_carrying := is_instance_valid(part_tools.carried)
-	var tool_hint: String = part_tools.update_target(player.camera, player, materialized_frame, INTERACTION_DISTANCE)
+	var tool_hint: String = part_tools.update_target(player.camera, player, materialized_frame, INTERACTION_DISTANCE, delta)
 	if grapple_assist_requested:
 		grapple_assist_requested = false
 		if not player.free_float and not was_carrying and not is_instance_valid(part_tools.carried):
@@ -251,7 +255,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			editor.handle_event(event)
 		return
 	if materialized_frame == null or not materialized_frame.is_piloted:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.free_float:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not player.free_float and part_tools.selected != part_tools.SALVAGE_TOOL:
 			grapple_assist_requested = true
 		if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F:
 			player.toggle_free_float()

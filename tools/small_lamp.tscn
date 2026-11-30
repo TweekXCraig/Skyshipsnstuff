@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://tools/placeable_part.gd" id="1_part"]
+
+[sub_resource type="StandardMaterial3D" id="Glass"]
+albedo_color = Color(0.94, 0.64, 0.3, 1)
+emission_enabled = true
+emission = Color(0.95, 0.48, 0.13, 1)
+
+[sub_resource type="CylinderMesh" id="Lamp"]
+material = SubResource("Glass")
+top_radius = 0.12
+bottom_radius = 0.16
+height = 0.32
+radial_segments = 8
+
+[sub_resource type="CylinderShape3D" id="Shape"]
+height = 0.32
+radius = 0.16
+
+[node name="SmallLamp" type="Area3D"]
+collision_layer = 2
+collision_mask = 0
+monitoring = false
+script = ExtResource("1_part")
+
+[node name="Visual" type="MeshInstance3D" parent="."]
+mesh = SubResource("Lamp")
+
+[node name="PickupShape" type="CollisionShape3D" parent="."]
+shape = SubResource("Shape")
+
+[node name="Glow" type="OmniLight3D" parent="."]
+light_color = Color(1, 0.76, 0.47, 1)
+light_energy = 0.75
+omni_range = 4.0

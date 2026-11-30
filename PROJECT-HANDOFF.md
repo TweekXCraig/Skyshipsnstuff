@@ -22,15 +22,20 @@ Use an interactive playtest for camera feel, grapple contacts, and flight handli
 
 ## Current priorities
 
-1. Verify the full craft, fit, fly, deliver, refit, and restore loop. Compare
-   steering with and without a crafted wing. Check blocked part placement and
-   use the grapple to board a moving ship.
-2. Turn the one-time delivery into a repeatable shipment with a specific
-   material, accepted-quantity tracking, and a reward that enables a refit.
-3. Add recovery at the yard and expand the checkpoint to cover personal
-   inventory, launch storage, shipments, and pickups.
-4. Add one destination with a different approach. Revisit named ship variants
-   and salvage after the basic loop holds up.
+The Small Lamp schematic is the first working recipe unlock. The
+progression save stores learned recipes and an integer knowledge balance.
+
+1. Add knowledge acquisition. Give a clear reward for a discovery and track
+   which sources have already awarded knowledge.
+2. Add a knowledge tree as a second route to recipe unlocks. Start with a
+   small branch and share unlock state with learned schematics.
+3. Add placeable revivers. Set a fitted reviver as the active respawn point
+   and use the launch platform if it becomes unavailable.
+4. Support creating multiple ships. Build and fly two independent frames
+   in one session, with interactions targeting the ship under the crosshair.
+
+Wing handling and deliveries are on hold. The design document retains
+the delivery and refit plans, plus the later recovery and checkpoint work.
 
 ## Code entry points
 
@@ -42,6 +47,8 @@ Use an interactive playtest for camera feel, grapple contacts, and flight handli
 | Character movement and moving decks | [float_player.gd](player/float_player.gd) |
 | Grapple range, routing, and tension | [grapple.gd](player/grapple.gd) |
 | Packing grids and transfers | [inventory_slots.gd](player/inventory_slots.gd), [inventory_panel.gd](player/inventory_panel.gd) |
+| Recipe unlocks and knowledge balance | [player_progression.gd](player/player_progression.gd) |
+| Reusable islands and terrain meshes | [world/islands](world/islands) |
 | Crafting and material stats | [crafting_bench.gd](crafting/crafting_bench.gd), [recipes.gd](crafting/recipes.gd), [item_catalog.gd](crafting/item_catalog.gd) |
 | Fitting and moving physical ship parts | [part_tools.gd](tools/part_tools.gd), [placeable_part.gd](tools/placeable_part.gd) |
 
