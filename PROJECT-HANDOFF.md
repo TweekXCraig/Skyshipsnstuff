@@ -11,6 +11,7 @@ delivery platform, and refit at the yard.
 | [README](README.md) | Running the game, controls, and subsystem playtests. |
 | [Skyship Project Documentation](Skyship-Project-Documentation.docx) | Design decisions, historical research, implementation status, and completion criteria. Find **Roadmap for the next playable build** near the end. |
 | [Worlds Adrift Art Style](research_background/Worlds-Adrift-Art-Style.docx) | Illustrated research with artbook page references and visual tests for the cargo route, helm, and wings. |
+| [3D assets](assets_3d/README.md) | Blender source and Godot export paths for ship parts, destinations, and props. |
 | This handoff | Entry points, current priorities, and the status of references mentioned in earlier project chats. |
 
 Open `project.godot` and press **F5**. The main scene is
@@ -62,7 +63,7 @@ Use an interactive playtest for camera feel, grapple contacts, and flight handli
 | --- | --- |
 | `Crafting-and-Materials.md` | Mentioned in the crafting conversation. Attach the original to this chat or copy it into the repository to archive it. |
 | [Worlds-Adrift-Art-Style.docx](research_background/Worlds-Adrift-Art-Style.docx) | Includes credited artbook excerpts and page references. |
-| `research_background/Worlds_Adrift_Artbook.pdf` | Local third-party source for the art style report. |
+| [Worlds Adrift artbook](research_background/Worlds_Adrift_Artbook.pdf) | Third-party source for the art style report. |
 
 When a design decision is made in a chat, record it in the repository alongside
 the affected feature. Use the README for controls, the design document for

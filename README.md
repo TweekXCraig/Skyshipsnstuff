@@ -5,6 +5,8 @@ or press **Esc** again to resume. **Settings** is a placeholder, and
 **Exit game** closes the game. In inventory or the frame editor, **Esc**
 closes that screen first.
 
+The game starts in a 1920 × 1080 window with a 60 FPS cap and VSync off.
+
 Start with the [project handoff](PROJECT-HANDOFF.md) for the documentation
 index, code entry points, and current roadmap priorities.
 
@@ -92,6 +94,9 @@ Landing clears residual vertical motion. The player collides with the deck
 without applying force to the ship or using any of its lift capacity.
 
 ### Grappling hook
+
+The rope renderer reuses mesh segments and submits a sample draw offscreen
+at startup. This moves the first draw out of the first grapple attempt.
 
 In grounded character mode, aim at solid scenery or a ship within 50 m
 and **right-click** to attach or release. Hold **Shift** to reel in and **Ctrl** to pay out.

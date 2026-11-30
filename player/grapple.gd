@@ -7,25 +7,58 @@ const MAX_CONTACTS := 8
 const REEL_IN_DRAG := 1.6
 const AIM_ASSIST_ANGLES := [1.0, 2.0]
 
+const ROPE_WIDTH := 0.024
+
 var points: Array[Dictionary] = []
 var rope_length := 0.0
 var previous_end := Vector3.ZERO
-var rope := ImmediateMesh.new()
+var segments: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
-	var line := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(ROPE_WIDTH, ROPE_WIDTH, 1.0)
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = Color("#edca96")
-	line.mesh = rope
-	line.material_override = material
-	add_child(line)
+	mesh.material = material
+	for index in MAX_CONTACTS + 1:
+		var segment := _create_segment(mesh)
+		segment.hide()
+		add_child(segment)
+		segments.append(segment)
+	if DisplayServer.get_name() != "headless":
+		_warm_rope_draw(mesh)
+
+
+func _create_segment(mesh: Mesh) -> MeshInstance3D:
+	var segment := MeshInstance3D.new()
+	segment.mesh = mesh
+	segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return segment
+
+
+func _warm_rope_draw(mesh: Mesh) -> void:
+	# Submit the shared mesh and material once without drawing over the game view.
+	var warmup := SubViewport.new()
+	warmup.size = Vector2i(16, 16)
+	warmup.own_world_3d = true
+	add_child(warmup)
+	var camera := Camera3D.new()
+	warmup.add_child(camera)
+	camera.make_current()
+	var sample := _create_segment(mesh)
+	sample.position.z = -1.0
+	sample.scale = Vector3(12.0, 12.0, 1.0)
+	warmup.add_child(sample)
+	warmup.render_target_update_mode = SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	warmup.queue_free()
 
 
 func release() -> void:
 	points.clear()
-	rope.clear_surfaces()
+	_hide_segments()
 
 
 func toggle(player: CharacterBody3D, camera: Camera3D) -> void:
@@ -113,17 +146,31 @@ func constrain(player: CharacterBody3D, delta: float) -> void:
 
 
 func redraw(end: Vector3) -> void:
-	rope.clear_surfaces()
-	if points.is_empty():
-		return
 	for point in points:
 		if not is_instance_valid(point.body):
+			_hide_segments()
 			return
-	rope.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	for index in points.size():
-		rope.surface_add_vertex(to_local(_world_point(index)))
-	rope.surface_add_vertex(to_local(end))
-	rope.surface_end()
+	for index in segments.size():
+		var segment := segments[index]
+		if index >= points.size():
+			segment.hide()
+			continue
+		var start := to_local(_world_point(index))
+		var finish := to_local(_world_point(index + 1) if index + 1 < points.size() else end)
+		var span := finish - start
+		if span.length_squared() < 0.000001:
+			segment.hide()
+			continue
+		var up := Vector3.RIGHT if absf(span.normalized().dot(Vector3.UP)) > 0.99 else Vector3.UP
+		var orientation := Basis.looking_at(span, up)
+		orientation.z *= span.length()
+		segment.transform = Transform3D(orientation, (start + finish) * 0.5)
+		segment.show()
+
+
+func _hide_segments() -> void:
+	for segment in segments:
+		segment.hide()
 
 
 func swing_direction(end: Vector3) -> Vector3:
