@@ -104,7 +104,7 @@ marker. Use **E** to open the empty stationary chest and transfer any
 item from your inventory. The first successful deposit shows **SUCCESS**
 and spawns Pine, usable Iron, and Sky Crystal bundles in front of the chest.
 Rewards spawn once per run. Aim at the **CRAFTING BENCH** on the west side of
-the launch platform and press **E**. Choose **Storage Box**, **Helm**, or **Engine** from the left-hand schematic list. For a box, drag Pine or Cedar from your inventory onto **Panels**. Dropping wood into the slot sets aside six units immediately,
+the launch platform and press **E**. Choose **Storage Box**, **Helm**, **Engine**, or **Wing** from the left-hand schematic list. For a box, drag Pine or Cedar from your inventory onto **Panels**. Dropping wood into the slot sets aside six units immediately,
 and the preview shows the empty box weight: 3.6 kg in Pine or 4.2 kg in Cedar.
 A Cedar bundle is available near the bench. Click the slot to clear it, or
 drop another wood onto it to replace the selection.
@@ -122,6 +122,15 @@ takes wood for its propeller and metal for its casing, internals, and heat
 sink. A Steel bundle near the bench gives you a second metal to compare
 with Iron. The engine preview shows the resulting mass and maximum thrust.
 Switching schematics returns any materials in the old slots.
+
+The wing takes eight wood for its spar, six wood for its ribs, and four
+Canvas. Canvas is available near the bench. Fit wings to the hull exterior
+with **Move / Place**. To remove a wing, pick it up and set it down on a
+clear patch of the launch platform. Each wing adds to the ship's maximum
+pitch and roll angles and maximum yaw rate, independent of ship speed. The
+bench previews each wing's contribution and the helm HUD shows the resulting
+ship limits. Multiple wings add together up to 45° pitch and roll and
+approximately 229°/s yaw. Wings also contribute their normal fitted mass.
 
 ### Move and place parts
 
@@ -217,6 +226,6 @@ aim back at the cylinder and press E again to verify that the yard is locked.
 The item catalog assigns stable integer IDs and readable keys. Recipe slots
 accept a material category or a specific item. The preview totals requirements
 by ID and calculates output mass from the selected materials.
-Yard Layout version 4 saves fitted crafted boxes, helms, and engines. Versions 1–3 still load.
+Yard Layout version 5 also saves fitted wings and their steering bonuses. Versions 1–3 still load.
 Old Timber becomes Pine, old Sky Crystal keeps its identity, and old Iron Ore
 remains a legacy stack distinct from usable Iron.

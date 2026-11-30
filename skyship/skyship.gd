@@ -1,5 +1,7 @@
 extends RigidBody3D
 
+const WingPart := preload("res://tools/wing_part.gd")
+
 ## Maximum supported total mass, including the frame and fittings.
 @export_range(1.0, 5000.0, 1.0, "or_greater", "suffix:kg") var lift_capacity := 1000.0
 ## Converts nominal engine ratings into flight force at the new ship mass scale.
@@ -49,6 +51,8 @@ var engine_reference_half_width := 1.0
 var frame_mass := 12.0
 var thrust_lever := 0.0
 var elevation_lever := 0.0
+var wing_steering_bonus := Vector3.ZERO
+var mounted_engines: Array[EnginePart] = []
 
 
 func _ready() -> void:
@@ -60,10 +64,26 @@ func _ready() -> void:
 func update_mass() -> void:
 	# Fittings change the supported mass. The frame's center of mass stays fixed.
 	var total := frame_mass
+	wing_steering_bonus = Vector3.ZERO
+	# Child changes are infrequent. Keep the flight tick from scanning hull colliders.
+	mounted_engines.clear()
 	for child in get_children():
+		if child is EnginePart:
+			mounted_engines.append(child)
 		if child is PlaceablePart:
 			total += child.part_mass
+		if child is WingPart:
+			wing_steering_bonus += child.steering_bonus
 	mass = total
+
+
+## Pitch and roll are command angles. Yaw is a maximum turn rate.
+func steering_limits() -> Vector3:
+	return Vector3(
+		minf(max_pitch_degrees + wing_steering_bonus.x, 45.0),
+		minf(rad_to_deg(yaw_speed) + wing_steering_bonus.y, rad_to_deg(4.0)),
+		minf(max_roll_degrees + wing_steering_bonus.z, 45.0),
+	)
 
 
 func begin_piloting() -> void:
@@ -153,10 +173,8 @@ func _engine_output() -> Vector4:
 	var force := Vector3.ZERO
 	var yaw := 0.0
 	var total_power := 0.0
-	for child in get_children():
-		var engine := child as EnginePart
-		if engine == null:
-			continue
+	# Read the live pose and power so repositioning an attached engine takes effect.
+	for engine in mounted_engines:
 		var engine_force := -engine.basis.z.normalized() * engine.engine_power
 		force += engine_force
 		yaw += (engine.position - center_of_mass).cross(engine_force).y
@@ -188,14 +206,15 @@ func steer_with_mouse(relative: Vector2) -> void:
 
 
 func _stabilize(heading: Basis, steering: float) -> void:
-	var target := heading.rotated(heading.x, deg_to_rad(max_pitch_degrees) * mouse_tilt.y)
-	target = target.rotated(-target.z, deg_to_rad(max_roll_degrees) * mouse_tilt.x)
+	var limits := steering_limits()
+	var target := heading.rotated(heading.x, deg_to_rad(limits.x) * mouse_tilt.y)
+	target = target.rotated(-target.z, deg_to_rad(limits.z) * mouse_tilt.x)
 	var current := global_basis.orthonormalized().get_rotation_quaternion()
 	var error := target.get_rotation_quaternion() * current.inverse()
 	# Choose the shortest rotation and use its vector part for a smooth correction.
 	var tilt_error := Vector3(error.x, 0.0, error.z) * (-2.0 if error.w < 0.0 else 2.0)
 	var tilt_velocity := Vector3(angular_velocity.x, 0.0, angular_velocity.z)
-	var yaw_error := steering * yaw_speed - angular_velocity.y
+	var yaw_error := steering * deg_to_rad(limits.y) - angular_velocity.y
 	var torque := tilt_error * leveling_strength - tilt_velocity * leveling_damping
 	torque.y = yaw_error * yaw_response
 	apply_torque(torque * mass)

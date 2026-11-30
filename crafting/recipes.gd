@@ -32,8 +32,10 @@ const RECIPES := {
 		],
 	},
 	"recipe.basic_wing": {
-		"station": "assembly_station",
+		"station": "bench",
 		"output_id": Catalog.WING,
+		"scene": preload("res://tools/wing_part.tscn"),
+		"steering_bonus": Vector3(4.0, 9.0, 6.0),
 		"slots": [
 			{"key": "spar", "quantity": 8, "category": "wood"},
 			{"key": "ribs", "quantity": 6, "category": "wood"},
@@ -78,4 +80,10 @@ static func preview(recipe_id: String, selections: Dictionary) -> Dictionary:
 		var casing_limit := 72.0 + 0.60 * float(casing.strength)
 		var propeller_limit := 90.0 + 0.55 * float(propeller.strength)
 		result.engine_power = minf(baseline, minf(casing_limit, propeller_limit))
+	if recipe.has("steering_bonus"):
+		var spar: Dictionary = Catalog.ITEMS[selections.spar].attributes
+		var ribs: Dictionary = Catalog.ITEMS[selections.ribs].attributes
+		# The ribs can cap the spar's contribution to the steering limits.
+		var strength_factor := minf(spar.strength, float(ribs.strength) * 1.25) / 50.0
+		result.steering_bonus = recipe.steering_bonus * strength_factor
 	return result

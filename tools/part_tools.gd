@@ -1,5 +1,7 @@
 extends Node3D
 
+const WingPart := preload("res://tools/wing_part.gd")
+
 const TOOL_NAMES := ["Survey", "Move / Place", "Repair", "Salvage"]
 const MOVE_TOOL := 1
 const PART_LAYER := 2
@@ -150,6 +152,7 @@ func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: 
 			contact = space.get_rest_info(sweep)
 
 	var can_place := false
+	var set_down := false
 	if ship != null:
 		if carried.mount == PlaceablePart.Mount.EXTERIOR:
 			var outside := _exterior_contact(space, ship, origin, motion)
@@ -160,36 +163,53 @@ func _update_carried_preview(camera: Camera3D, player: CollisionObject3D, ship: 
 				can_place = true
 		else:
 			can_place = carried.accepts_hull_contact(ship, contact)
+	if not can_place and carried is WingPart:
+		var floor_query := PhysicsRayQueryParameters3D.create(origin, origin + motion, sweep.collision_mask, sweep.exclude)
+		var floor_hit := space.intersect_ray(floor_query)
+		if not floor_hit.is_empty() and floor_hit.collider is StaticBody3D and floor_hit.normal.dot(Vector3.UP) > 0.99:
+			contact = {"point": floor_hit.position}
+			can_place = true
+			set_down = true
 	preview.global_transform = Transform3D(camera.global_basis, origin + motion * distance)
 	if can_place:
 		var aim_basis := camera.global_basis
-		if carried is EnginePart:
+		if not set_down and (carried is EnginePart or carried is WingPart):
 			var forward := (-ship.global_basis.z).slide(contact.normal)
 			if forward.length_squared() > 0.001:
 				aim_basis = Basis.looking_at(forward.normalized(), contact.normal)
-			aim_basis = aim_basis.rotated(contact.normal, engine_rotation)
-		var pose := carried.placement_pose(ship, contact.point, contact.normal, aim_basis)
+			if carried is EnginePart:
+				aim_basis = aim_basis.rotated(contact.normal, engine_rotation)
+		var pose: Transform3D
+		if set_down:
+			pose = carried.resting_pose(contact.point)
+		else:
+			pose = carried.placement_pose(ship, contact.point, contact.normal, aim_basis)
 		preview.global_transform = pose
 		var overlap := PhysicsShapeQueryParameters3D.new()
 		overlap.shape = carried.pickup_shape.shape
 		overlap.transform = pose * carried.pickup_shape.transform
 		overlap.collision_mask = SURFACE_LAYER | PlaceablePart.SOLID_LAYER | player.collision_layer
 		# Hull contact is already validated. Check the actual final volume against nearby bodies.
-		overlap.exclude = [ship.get_rid(), carried.solid_body.get_rid()]
+		overlap.exclude = [carried.solid_body.get_rid()]
+		if not set_down:
+			overlap.exclude.append(ship.get_rid())
 		can_place = space.intersect_shape(overlap, 1).is_empty()
 		if not can_place:
 			preview_material.albedo_color = Color(1.0, 0.2, 0.2, 0.5)
 			preview.show()
 			return "Placement blocked     RMB  Cancel"
 		if clicked:
-			if carried.get_parent() != ship:
-				carried.reparent(ship)
+			var destination: Node = get_parent() if set_down else ship
+			if carried.get_parent() != destination:
+				carried.reparent(destination)
 			carried.global_transform = pose
 			cancel()
-			return "Part attached"
+			return "Wing set down" if set_down else "Part attached"
 
 	preview_material.albedo_color = Color(0.3, 1.0, 0.67, 0.5) if can_place else Color(1.0, 0.2, 0.2, 0.5)
 	preview.show()
+	if set_down:
+		return "LMB  Set wing down     RMB  Cancel"
 	if can_place and carried is EnginePart:
 		return "LMB  Attach engine     R  Rotate %d°     RMB  Cancel" % roundi(rad_to_deg(engine_rotation))
 	return "LMB  Attach part     RMB  Cancel" if can_place else "Aim at the ship     RMB  Cancel"

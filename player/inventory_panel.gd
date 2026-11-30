@@ -26,13 +26,20 @@ class InventoryGrid extends Control:
 		mouse_exited.connect(_clear_hover)
 
 	func _clear_hover() -> void:
-		hover = Vector2i(-1, -1)
-		queue_redraw()
+		_set_hover(Vector2i(-1, -1))
+
+
+	func _set_hover(cell: Vector2i) -> void:
+		if hover == cell:
+			return
+		hover = cell
+		# Only a held stack has a hover preview. Selection changes redraw both grids.
+		if selection.index != -1:
+			queue_redraw()
 
 	func _gui_input(event: InputEvent) -> void:
 		if event is InputEventMouseMotion:
-			hover = Vector2i((event.position / CELL).floor())
-			queue_redraw()
+			_set_hover(Vector2i((event.position / CELL).floor()))
 		if not event is InputEventMouseButton or not event.pressed:
 			return
 		if crafting_drag:
@@ -251,6 +258,8 @@ func open(storage: RefCounted = null, caption := "Box") -> void:
 		storage_grid.custom_minimum_size = Vector2(storage.grid_size * InventoryGrid.CELL)
 	grid._clear_hover()
 	storage_grid._clear_hover()
+	grid.queue_redraw()
+	storage_grid.queue_redraw()
 	show()
 
 
@@ -358,4 +367,7 @@ func refresh_crafting() -> void:
 		recipe_details.text = "%.1f kg" % preview.weight_kg
 		if preview.has("engine_power"):
 			recipe_details.text += " · %.0f N max thrust" % preview.engine_power
+		if preview.has("steering_bonus"):
+			var bonus: Vector3 = preview.steering_bonus
+			recipe_details.text += "\nPitch +%.1f°    Yaw +%.1f°/s\nRoll +%.1f°" % [bonus.x, bonus.y, bonus.z]
 	grid.queue_redraw()

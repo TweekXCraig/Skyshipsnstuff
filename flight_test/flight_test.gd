@@ -1,9 +1,12 @@
 extends Node3D
+## Coordinates the flight-test scene, including player modes, interactions, HUD, and yard layouts.
+
+const WingPart := preload("res://tools/wing_part.gd")
 
 const INTERACTION_DISTANCE := 12.0
 const RESPAWN_DROP_DISTANCE := 118.0
 const SAVE_PATH := "user://yard-layout.save"
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const Recipes := preload("res://crafting/recipes.gd")
 const InventorySlots := preload("res://player/inventory_slots.gd")
 const Catalog := preload("res://crafting/item_catalog.gd")
@@ -15,7 +18,12 @@ var interaction_requested := false
 var grapple_assist_requested := false
 var building_frame := false
 var materialized_frame
-var active_helm: PlaceablePart
+var thrust_handle: Node3D
+var lift_handle: Node3D
+var interaction_ray := PhysicsRayQueryParameters3D.new()
+var displayed_fps := -1
+var displayed_mass := Vector3i.ZERO
+var displayed_overload := false
 var yard_parts: Dictionary = {}
 var part_spawn_poses: Dictionary = {}
 var player_spawn_pose: Transform3D
@@ -27,6 +35,8 @@ var save_notice := ""
 @onready var player = $FloatPlayer
 @onready var editor_camera: Camera3D = $EditorCamera
 @onready var readout: Label = $HUD/Readout
+@onready var fps_label: Label = $HUD/FPS
+@onready var ship_mass_label: Label = $HUD/ShipMass
 @onready var controls: Label = $HUD/Controls
 @onready var reticle: Label = $HUD/Reticle
 @onready var part_tools = $PartTools
@@ -36,6 +46,9 @@ var save_notice := ""
 func _ready() -> void:
 	# Each run rewards the first successful transfer into the delivery chest.
 	$DeliveryPlatform/DeliveryChest.inventory.received_transfer.connect(_complete_delivery, CONNECT_ONE_SHOT)
+	interaction_ray.exclude = [player.get_rid()]
+	interaction_ray.collide_with_areas = true
+	interaction_ray.collision_mask = 3 | MaterialPickup.PICKUP_LAYER
 	player_spawn_pose = player.transform
 	for child in get_children():
 		if child is PlaceablePart:
@@ -79,6 +92,7 @@ func _update_character_controls() -> void:
 	controls.text += "     Ctrl+K Save / Ctrl+L Restore"
 
 
+## Consume world interaction requests during physics so they use the current collision state.
 func _physics_process(_delta: float) -> void:
 	if inventory_panel.visible:
 		# Run the bench's output overlap query in the physics step.
@@ -98,6 +112,7 @@ func _physics_process(_delta: float) -> void:
 			_leave_frame()
 		interaction_requested = false
 		return
+	# Give the Move tool first chance at the click. Grapple assist is the fallback when nothing was or became carried.
 	var was_carrying := is_instance_valid(part_tools.carried)
 	var tool_hint: String = part_tools.update_target(player.camera, player, materialized_frame, INTERACTION_DISTANCE)
 	if grapple_assist_requested:
@@ -107,13 +122,12 @@ func _physics_process(_delta: float) -> void:
 	if is_instance_valid(part_tools.carried) and not interaction_requested:
 		readout.text = tool_hint
 		return
+	# Aim from the camera, then measure reach from the player. The extra ray length covers the camera offset.
 	var origin: Vector3 = player.camera.global_position
 	var end: Vector3 = origin - player.camera.global_basis.z * (INTERACTION_DISTANCE + 5.0)
-	var query := PhysicsRayQueryParameters3D.create(origin, end)
-	query.exclude = [player.get_rid()]
-	query.collide_with_areas = true
-	query.collision_mask = 3 | MaterialPickup.PICKUP_LAYER
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	interaction_ray.from = origin
+	interaction_ray.to = end
+	var hit := get_world_3d().direct_space_state.intersect_ray(interaction_ray)
 	var in_reach: bool = not hit.is_empty() and player.global_position.distance_to(hit.position) <= INTERACTION_DISTANCE
 	if in_reach and hit.collider is CraftingBench:
 		readout.text = "E  Use crafting bench"
@@ -174,15 +188,13 @@ func _physics_process(_delta: float) -> void:
 	interaction_requested = false
 
 
+## Refresh the HUD. Editor status, helm telemetry, and timed notices can override the world prompt.
 func _process(_delta: float) -> void:
-	$HUD/FPS.text = "%d FPS" % Engine.get_frames_per_second()
-	$HUD/ShipMass.visible = materialized_frame != null
-	if materialized_frame != null:
-		var total: float = materialized_frame.mass
-		var capacity: float = materialized_frame.lift_capacity
-		var reserve := capacity - total
-		var load_hint := "%d kg reserve" % roundi(reserve) if reserve >= 0.0 else "%d kg overloaded" % roundi(-reserve)
-		$HUD/ShipMass.text = "%d / %d kg   %s" % [roundi(total), roundi(capacity), load_hint]
+	var fps := Engine.get_frames_per_second()
+	if fps != displayed_fps:
+		fps_label.text = "%d FPS" % fps
+		displayed_fps = fps
+	_update_ship_mass_readout()
 	if editor.visible:
 		readout.text = "Building frame…" if building_frame else editor.status()
 	elif materialized_frame != null and materialized_frame.is_piloted:
@@ -191,6 +203,25 @@ func _process(_delta: float) -> void:
 		readout.text = save_notice
 
 
+func _update_ship_mass_readout() -> void:
+	if materialized_frame == null:
+		ship_mass_label.hide()
+		return
+	var total: float = materialized_frame.mass
+	var capacity: float = materialized_frame.lift_capacity
+	var reserve := capacity - total
+	var mass_readout := Vector3i(roundi(total), roundi(capacity), roundi(absf(reserve)))
+	# Near zero, both states round to zero kg but still need different labels.
+	var overloaded := reserve < 0.0
+	if not ship_mass_label.visible or mass_readout != displayed_mass or overloaded != displayed_overload:
+		var load_status := "overloaded" if overloaded else "reserve"
+		ship_mass_label.text = "%d / %d kg   %d kg %s" % [mass_readout.x, mass_readout.y, mass_readout.z, load_status]
+		displayed_mass = mass_readout
+		displayed_overload = overloaded
+		ship_mass_label.show()
+
+
+## Route input to the current mode and queue world actions that require physics queries.
 func _unhandled_input(event: InputEvent) -> void:
 	if building_frame:
 		return
@@ -261,6 +292,7 @@ func _open_inventory(storage: RefCounted = null, caption := "Box", crafting := f
 		inventory_panel.open(storage, caption)
 
 
+## Yield before building so the editor can show build status while colliders are generated.
 func _materialize_frame() -> void:
 	building_frame = true
 	await get_tree().process_frame
@@ -272,6 +304,7 @@ func _materialize_frame() -> void:
 	readout.text = "Frame created. Fit a helm to a deck to steer."
 
 
+## Save fitted parts in ship-local coordinates. Scene-owned parts use their original yard names as IDs.
 func _save_layout(save_path := SAVE_PATH) -> void:
 	if materialized_frame == null:
 		_show_save_notice("Create a frame before saving")
@@ -284,6 +317,7 @@ func _save_layout(save_path := SAVE_PATH) -> void:
 			attachments[id] = part.transform
 			if part is CargoChest:
 				chest_contents[id] = part.inventory.stacks
+	# Crafted storage boxes carry inventory and use their own record format.
 	var crafted_boxes: Array[Dictionary] = []
 	var crafted_parts: Array[Dictionary] = []
 	for child in materialized_frame.get_children():
@@ -303,6 +337,8 @@ func _save_layout(save_path := SAVE_PATH) -> void:
 			}
 			if child is EnginePart:
 				record.engine_power = child.engine_power
+			if child is WingPart:
+				record.steering_bonus = child.steering_bonus
 			crafted_parts.append(record)
 	# Finish writing the temporary file before replacing the previous save.
 	var temporary := save_path + ".tmp"
@@ -326,6 +362,7 @@ func _save_layout(save_path := SAVE_PATH) -> void:
 	_show_save_notice("Saved Yard Layout" if error == OK else "Could not save Yard Layout")
 
 
+## Validate the layout and prepare inventories before replacing the live ship.
 func _restore_layout(save_path := SAVE_PATH) -> void:
 	if not FileAccess.file_exists(save_path):
 		_show_save_notice("No Yard Layout saved yet")
@@ -336,7 +373,7 @@ func _restore_layout(save_path := SAVE_PATH) -> void:
 		return
 	var layout: Variant = file.get_var(false)
 	file.close()
-	if not layout is Dictionary or layout.get("version") not in [1, 2, 3, SAVE_VERSION] or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
+	if not layout is Dictionary or layout.get("version") not in [1, 2, 3, 4, SAVE_VERSION] or not layout.get("frame") is Array or not layout.get("attachments") is Dictionary:
 		_show_save_notice("Yard Layout is damaged or uses an unsupported version")
 		return
 	var attachments: Dictionary = layout.attachments
@@ -411,6 +448,7 @@ func _restore_layout(save_path := SAVE_PATH) -> void:
 	player.set_physics_process(false)
 	_show_save_notice("Restoring Yard Layout")
 	await get_tree().process_frame
+	# Build the replacement first. Detach reusable yard parts before freeing the old ship.
 	var restored: RigidBody3D = await editor.build_physical_frame()
 	for id in yard_parts:
 		var part: PlaceablePart = yard_parts[id]
@@ -468,6 +506,11 @@ func _validate_crafted_part(record: Variant) -> Dictionary:
 		if not (power is float or power is int) or not is_finite(float(power)) or power < 0:
 			return {}
 		stats.engine_power = power
+	if stats.has("steering_bonus"):
+		var bonus: Variant = record.get("steering_bonus")
+		if not bonus is Vector3 or not bonus.is_finite() or bonus != bonus.abs():
+			return {}
+		stats.steering_bonus = bonus
 	return {"recipe_id": id, "materials": materials, "pose": pose, "stats": stats}
 
 
@@ -483,8 +526,10 @@ func _spawn_at_yard(ship: RigidBody3D) -> void:
 	$Shipyard/MaterializationPoint.add_child(ship)
 
 
+## Parent the player to the ship so the helm position follows the moving frame.
 func _board_frame(helm: PlaceablePart) -> void:
-	active_helm = helm
+	thrust_handle = helm.get_node_or_null("ThrustLever") as Node3D
+	lift_handle = helm.get_node_or_null("LiftLever") as Node3D
 	part_tools.set_active(false)
 	controls.offset_top = -46.0
 	controls.offset_bottom = -16.0
@@ -500,7 +545,8 @@ func _board_frame(helm: PlaceablePart) -> void:
 
 
 func _leave_frame() -> void:
-	active_helm = null
+	thrust_handle = null
+	lift_handle = null
 	var exit_point: Vector3 = player.global_position + Vector3.UP * 0.9
 	var center: Vector3 = materialized_frame.to_global(materialized_frame.center_of_mass)
 	# Turning adds tangential velocity at the helm relative to the ship's center.
@@ -519,8 +565,8 @@ func _update_lever_readout() -> void:
 		_format_lever(materialized_frame.thrust_lever),
 		_format_lever(materialized_frame.elevation_lever),
 	]
-	var thrust_handle := active_helm.get_node_or_null("ThrustLever") as Node3D
-	var lift_handle := active_helm.get_node_or_null("LiftLever") as Node3D
+	var limits: Vector3 = materialized_frame.steering_limits()
+	readout.text += "\nPitch %.1f°    Yaw %.1f°/s    Roll %.1f°" % [limits.x, limits.y, limits.z]
 	if thrust_handle != null:
 		thrust_handle.rotation.x = -materialized_frame.thrust_lever * deg_to_rad(38.0)
 	if lift_handle != null:

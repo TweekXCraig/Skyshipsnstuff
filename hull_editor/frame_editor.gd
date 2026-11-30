@@ -539,6 +539,7 @@ func _drag(mouse: Vector2) -> void:
 	# Project the cursor displacement onto the chosen local axis.
 	var offset := (mouse - drag_start).dot(screen_axis) / screen_axis.length_squared()
 	var previous: Vector3 = stations[grabbed.i][grabbed.j]
+	var previous_message := message
 	if _place_dragged(offset):
 		message = ""
 	else:
@@ -554,7 +555,9 @@ func _drag(mouse: Vector2) -> void:
 		if not _place_dragged(valid_offset):
 			stations[grabbed.i][grabbed.j] = previous
 		message = "Yard boundary or minimum spacing reached"
-	_redraw()
+	# A drag held against a limit can resolve to the same visible state repeatedly.
+	if stations[grabbed.i][grabbed.j] != previous or message != previous_message:
+		_redraw()
 
 
 # Put the grabbed vertex at `offset` along `axis` from where the drag began; true if the

@@ -284,6 +284,12 @@ quantity = 24
 position = Vector3(-8.5, 0.68, 8)
 script = ExtResource("8_material")
 item_id = 1001
+quantity = 16
+
+[node name="CanvasPickup" type="Area3D" parent="."]
+position = Vector3(-7.1, 0.68, 6.6)
+script = ExtResource("8_material")
+item_id = 3001
 quantity = 12
 
 [node name="IronPickup" type="Area3D" parent="."]
