@@ -268,7 +268,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if materialized_frame != null and materialized_frame.is_piloted:
 			materialized_frame.neutralize_levers()
 	elif event.is_action_pressed("ui_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		$HUD/PauseMenu.open()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:

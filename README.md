@@ -1,5 +1,10 @@
 # Skyshipsnstuff
 
+Press **Esc** during gameplay for the pause menu. Choose **Return to game**
+or press **Esc** again to resume. **Settings** is a placeholder, and
+**Exit game** closes the game. In inventory or the frame editor, **Esc**
+closes that screen first.
+
 Start with the [project handoff](PROJECT-HANDOFF.md) for the documentation
 index, code entry points, and current roadmap priorities.
 
